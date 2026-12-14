@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>PACE — Medical Point of Care</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+      user-select: none;
+    }
+
+    body {
+      background: #020a06;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .kiosk-frame {
+      width: 1024px;
+      height: 600px;
+      background: radial-gradient(circle at 22% 22%, #114232 0%, #09261c 45%, #04130e 100%);
+      color: #f0fdf4;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 28px 36px 40px;
+      cursor: pointer;
+      overflow: hidden;
+      border: 1px solid #1b4d3c;
+    }
+
+    .clock-box {
+      align-self: flex-end;
+      text-align: right;
+    }
+    .clock-time {
+      font-size: 1.25rem;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #f0fdf4;
+    }
+    .clock-date {
+      font-size: 0.85rem;
+      color: #86efac;
+      opacity: 0.8;
+      margin-top: 2px;
+    }
+
+    .center-brand {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      z-index: 2;
+      margin-top: -10px;
+    }
+
+    .pulse-badge {
+      width: 68px;
+      height: 68px;
+      border-radius: 18px;
+      background: linear-gradient(145deg, #22c55e, #15803d);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      box-shadow: 0 0 32px rgba(34, 197, 94, 0.38);
+      margin-bottom: 18px;
+    }
+
+    .brand-title {
+      font-size: 5rem;
+      font-weight: 900;
+      letter-spacing: 0.22em;
+      padding-left: 0.22em;
+      color: #ffffff;
+      line-height: 1;
+      text-shadow: 0 4px 24px rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-sub {
+      font-size: 0.95rem;
+      letter-spacing: 0.32em;
+      padding-left: 0.32em;
+      color: #bbf7d0;
+      margin-top: 12px;
+      font-weight: 500;
+    }
+
+    .ecg-wrap {
+      width: 100%;
+      position: absolute;
+      top: 63%;
+      left: 0;
+      transform: translateY(-50%);
+      pointer-events: none;
+    }
+
+    .touch-pill {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px 32px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(134, 239, 172, 0.24);
+      font-size: 1.05rem;
+      font-weight: 500;
+      color: #dcfce7;
+      z-index: 2;
+      animation: pulseGlow 2.4s infinite ease-in-out;
+    }
+
+    .touch-dot {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 2px solid #4ade80;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .touch-dot::after {
+      content: "";
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #4ade80;
+    }
+
+    @keyframes pulseGlow {
+      0%, 100% { transform: scale(1); border-color: rgba(134, 239, 172, 0.22); }
+      50% { transform: scale(1.02); border-color: rgba(74, 222, 128, 0.65); }
+    }
+  </style>
+</head>
+<body>
+  <div class="kiosk-frame" onclick="window.location.href='/login'">
+    <div class="clock-box">
+      <div class="clock-time" id="clock-time">08:36 PM</div>
+      <div class="clock-date" id="clock-date">Sunday, December 13</div>
+    </div>
+
+    <div class="center-brand">
+      <div class="pulse-badge">
+        <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+        </svg>
+      </div>
+      <div class="brand-title">PACE</div>
+      <div class="brand-sub">MEDICAL POINT OF CARE</div>
+    </div>
+
+    <div class="ecg-wrap">
+      <svg width="1024" height="120" viewBox="0 0 1024 120" fill="none">
+        <line x1="0" y1="68" x2="1024" y2="68" stroke="rgba(134, 239, 172, 0.22)" stroke-width="1.5" />
+        <line x1="120" y1="68" x2="195" y2="68" stroke="#4ade80" stroke-width="3" stroke-linecap="round" />
+        <polyline points="430,68 455,68 468,52 478,68 492,68 504,12 518,112 530,46 542,68 565,68 578,56 592,68 620,68"
+                  stroke="rgba(134, 239, 172, 0.35)" stroke-width="2" fill="none" />
+      </svg>
+    </div>
+
+    <div class="touch-pill">
+      <span class="touch-dot"></span>
+      <span>Touch anywhere to begin · Pindutin para magsimula</span>
+    </div>
+  </div>
+
+  <script>
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock-time").textContent = now.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+      document.getElementById("clock-date").textContent = now.toLocaleDateString("en-US", {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+  </script>
+</body>
+</html>

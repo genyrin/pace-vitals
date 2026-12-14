@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>P.A.C.E. Patient Kiosk</title>
+  <style>
+    :root {
+      --bg: #e6f4ec;
+      --card: #ffffff;
+      --subcard: #f0fdf4;
+      --border: #bbf7d0;
+      --text: #064e3b;
+      --muted: #15803d;
+      --accent: #16a34a;
+      --bp-accent: #d97706;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #dc2626;
+    }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
+    body {
+      margin: 0;
+      background: #020a06;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .pi-screen {
+      width: 1024px;
+      height: 600px;
+      background: var(--bg);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      overflow: hidden;
+      border: 1px solid #86efac;
+      position: relative;
+    }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #bbf7d0;
+      padding-bottom: 8px;
+      gap: 10px;
+    }
+    .header-left h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #064e3b;
+    }
+    .header-left .sub {
+      color: var(--muted);
+      font-size: 0.76rem;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .badge {
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(6, 78, 59, 0.05);
+    }
+    .auth-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(6, 78, 59, 0.05);
+    }
+    .btn-sm {
+      padding: 5px 11px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+    }
+    .btn-danger {
+      background: var(--err);
+      color: #ffffff;
+    }
+
+    /* Dynamic Personal Bio & Family Composition */
+    .bio-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: none;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 14px;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
+    }
+    .bio-panel.visible {
+      display: grid;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 0 0 6px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .bio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 14px;
+      font-size: 0.78rem;
+    }
+    .bio-row {
+      display: none;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bio-row.visible {
+      display: flex;
+    }
+    .bio-key {
+      font-weight: 700;
+      color: #064e3b;
+      min-width: 108px;
+    }
+    .bio-val {
+      color: #166534;
+      font-weight: 600;
+    }
+
+    .family-box {
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .family-box.visible {
+      display: flex;
+    }
+    .fam-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .fam-item {
+      background: var(--subcard);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+    }
+    .fam-role {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .fam-name {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .fam-meta {
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+    .help-note {
+      font-size: 0.68rem;
+      color: #4d7c5f;
+      margin-top: 4px;
+    }
+
+    /* Vital Signs Grid */
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex: 1;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
+    }
+    .label {
+      color: #166534;
+      font-size: 0.73rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .value {
+      font-size: 2.05rem;
+      font-weight: 800;
+      margin: 4px 0;
+      color: var(--accent);
+    }
+    .value.bp {
+      color: var(--bp-accent);
+    }
+    .sub {
+      color: #3f624c;
+      font-size: 0.76rem;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    /* Bottom Action Bar */
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
+    }
+    button {
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    button.bp-btn {
+      background: #f59e0b;
+      color: #1c1917;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    button:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+    #save-msg {
+      color: var(--ok);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-left: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+  </style>
+</head>
+<body>
+  <div class="pi-screen">
+    <header>
+      <div class="header-left">
+        <h1>P.A.C.E. Patient Kiosk</h1>
+        <div class="sub" id="timestamp">Waiting for hardware stream...</div>
+      </div>
+
+      <div class="header-right">
+        <div class="badge" id="hw-badge">Connecting...</div>
+        <div class="auth-pill">
+          <span id="user-greeting">Loading patient...</span>
+          <button class="btn-sm btn-danger" onclick="logoutUser()">Log Out</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Dynamic Personal Bio & Family Composition -->
+    <section class="bio-panel" id="bio-panel">
+      <div>
+        <div class="section-title">Personal Information</div>
+        <div class="bio-grid">
+          <div class="bio-row" id="row-name"><span class="bio-key">Name:</span><span class="bio-val" id="pt-name"></span></div>
+          <div class="bio-row" id="row-civil"><span class="bio-key">Civil status:</span><span class="bio-val" id="pt-civil"></span></div>
+          <div class="bio-row" id="row-mrn"><span class="bio-key">Patient ID (MRN):</span><span class="bio-val" id="pt-mrn"></span></div>
+          <div class="bio-row" id="row-phone"><span class="bio-key">Phone:</span><span class="bio-val" id="pt-phone"></span></div>
+          <div class="bio-row" id="row-dob"><span class="bio-key">Date of birth:</span><span class="bio-val" id="pt-dob"></span></div>
+          <div class="bio-row" id="row-occ"><span class="bio-key">Occupation:</span><span class="bio-val" id="pt-occ"></span></div>
+          <div class="bio-row" id="row-age-sex"><span class="bio-key">Age / Sex:</span><span class="bio-val" id="pt-age-sex"></span></div>
+          <div class="bio-row" id="row-philhealth"><span class="bio-key">PhilHealth ID:</span><span class="bio-val" id="pt-philhealth"></span></div>
+          <div class="bio-row" id="row-allergies"><span class="bio-key">Allergies:</span><span class="bio-val" id="pt-allergies"></span></div>
+        </div>
+      </div>
+
+      <div class="family-box" id="family-box">
+        <div>
+          <div class="section-title">Family Composition</div>
+          <div class="fam-cards" id="fam-cards"></div>
+        </div>
+        <div class="help-note">To change any of this, please tell the help desk.</div>
+      </div>
+    </section>
+
+    <!-- Live Vital Signs Monitoring -->
+    <section class="vitals-grid">
+      <div class="card">
+        <div class="label">Body Temp (MLX90614)</div>
+        <div class="value" id="body-temp">-- °C</div>
+        <div class="sub" id="temp-sub">Skin: -- °C | Amb: -- °C</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Heart Rate (MAX30102)</div>
+        <div class="value" id="bpm">-- BPM</div>
+        <div class="sub" id="pulse-status">Place finger on sensor</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Blood Oxygen (MAX30102)</div>
+        <div class="value" id="spo2">-- %</div>
+        <div class="sub">SpO₂ Optical Saturation</div>
+      </div>
+
+      <div class="card">
+        <div class="label">Blood Pressure (OMRON)</div>
+        <div class="value bp" id="bp-val">-- / --</div>
+        <div class="sub" id="bp-status">Press BT on cuff, then Sync</div>
+      </div>
+    </section>
+
+    <!-- Action Controls -->
+    <div class="actions">
+      <button class="bp-btn" id="sync-bp-btn" onclick="syncBP()">Sync OMRON BP (Bluetooth)</button>
+      <button onclick="saveSnapshot()">Save Vitals (Cloud & CSV)</button>
+      <span id="save-msg"></span>
+    </div>
+  </div>
+
+  <script>
+    const evtSource = new EventSource("/stream");
+    const hwBadge = document.getElementById("hw-badge");
+    const syncBpBtn = document.getElementById("sync-bp-btn");
+
+    async function logoutUser() {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/";
+    }
+
+    function setBioField(rowId, valId, value) {
+      const row = document.getElementById(rowId);
+      const valEl = document.getElementById(valId);
+      if (value !== null && value !== undefined && String(value).trim() !== "") {
+        valEl.textContent = value;
+        row.classList.add("visible");
+        return true;
+      } else {
+        valEl.textContent = "";
+        row.classList.remove("visible");
+        return false;
+      }
+    }
+
+    function renderPatientBio(patient) {
+      const bioPanel = document.getElementById("bio-panel");
+      const familyBox = document.getElementById("family-box");
+      const famCards = document.getElementById("fam-cards");
+      const greeting = document.getElementById("user-greeting");
+
+      if (!patient || typeof patient !== "object" || Object.keys(patient).length === 0) {
+        bioPanel.classList.remove("visible");
+        return;
+      }
+
+      greeting.textContent = `Patient: ${patient.name} (${patient.mrn})`;
+
+      const ageSex = [patient.age, patient.sex].filter(Boolean).join(" • ");
+      const hasAnyBio = [
+        setBioField("row-name", "pt-name", patient.name),
+        setBioField("row-civil", "pt-civil", patient.civil_status),
+        setBioField("row-mrn", "pt-mrn", patient.mrn),
+        setBioField("row-phone", "pt-phone", patient.phone),
+        setBioField("row-dob", "pt-dob", patient.dob),
+        setBioField("row-occ", "pt-occ", patient.occupation),
+        setBioField("row-age-sex", "pt-age-sex", ageSex),
+        setBioField("row-philhealth", "pt-philhealth", patient.philhealth_id),
+        setBioField("row-allergies", "pt-allergies", patient.allergies),
+      ].some(Boolean);
+
+      famCards.innerHTML = "";
+      let hasFamily = false;
+
+      if (patient.spouse && patient.spouse.name) {
+        hasFamily = true;
+        const meta = [patient.spouse.age, patient.spouse.sex].filter(Boolean).join(" • ");
+        const item = document.createElement("div");
+        item.className = "fam-item";
+        item.innerHTML = `
+          <div>
+            <div class="fam-role">Spouse</div>
+            <div class="fam-name">${patient.spouse.name}</div>
+          </div>
+          ${meta ? `<div class="fam-meta">${meta}</div>` : ""}
+        `;
+        famCards.appendChild(item);
+      }
+
+      if (Array.isArray(patient.children) && patient.children.length > 0) {
+        hasFamily = true;
+        const item = document.createElement("div");
+        item.className = "fam-item";
+        item.innerHTML = `
+          <div>
+            <div class="fam-role">Children (${patient.children.length})</div>
+            <div class="fam-name">${patient.children.map(c => c.name || c).join(", ")}</div>
+          </div>
+        `;
+        famCards.appendChild(item);
+      }
+
+      if (hasFamily) {
+        familyBox.classList.add("visible");
+        bioPanel.style.gridTemplateColumns = "1.75fr 1fr";
+      } else {
+        familyBox.classList.remove("visible");
+        bioPanel.style.gridTemplateColumns = "1fr";
+      }
+
+      if (hasAnyBio || hasFamily) {
+        bioPanel.classList.add("visible");
+      } else {
+        bioPanel.classList.remove("visible");
+      }
+    }
+
+    evtSource.onmessage = (event) => {
+      const d = JSON.parse(event.data);
+      document.getElementById("timestamp").textContent = "Last sensor update: " + d.timestamp;
+
+      renderPatientBio(d.patient);
+
+      if (d.hardware_online) {
+        hwBadge.textContent = "● Hardware Online (I2C + BLE)";
+        hwBadge.style.color = "#15803d";
+      } else {
+        hwBadge.textContent = "● Hardware Offline";
+        hwBadge.style.color = "#dc2626";
+      }
+
+      document.getElementById("body-temp").textContent = d.body_c !== null ? `${d.body_c.toFixed(2)} °C` : "-- °C";
+      document.getElementById("temp-sub").textContent =
+        `Skin: ${d.skin_c ?? "--"} °C | Amb: ${d.ambient_c ?? "--"} °C (${d.temp_status})`;
+
+      document.getElementById("bpm").textContent = d.bpm !== null ? `${d.bpm.toFixed(1)} BPM` : "-- BPM";
+      document.getElementById("spo2").textContent = d.spo2 !== null ? `${d.spo2.toFixed(1)} %` : "-- %";
+      document.getElementById("pulse-status").textContent = d.pulse_status;
+
+      if (d.omron_sys !== null && d.omron_dia !== null) {
+        document.getElementById("bp-val").textContent = `${d.omron_sys} / ${d.omron_dia}`;
+      }
+      document.getElementById("bp-status").textContent = d.bp_status;
+
+      syncBpBtn.disabled = d.bp_syncing;
+      syncBpBtn.textContent = d.bp_syncing ? "Syncing OMRON..." : "Sync OMRON BP (Bluetooth)";
+    };
+
+    evtSource.onerror = () => {
+      hwBadge.textContent = "● Stream Reconnecting...";
+      hwBadge.style.color = "#d97706";
+    };
+
+    async function syncBP() {
+      await fetch("/api/sync-bp", { method: "POST" });
+    }
+
+    async function saveSnapshot() {
+      const msgEl = document.getElementById("save-msg");
+      msgEl.style.color = "var(--muted)";
+      msgEl.textContent = "Saving vital signs...";
+
+      try {
+        const res = await fetch("/api/save", { method: "POST" });
+        const data = await res.json();
+
+        if (data.saved) {
+          const r = data.record;
+          const bpStr = r.omron_sys ? `${r.omron_sys}/${r.omron_dia} mmHg` : "No BP";
+          const vitalsSummary = `${r.body_c ?? "--"} °C | ${r.bpm ?? "--"} BPM | ${r.spo2 ?? "--"}% | ${bpStr}`;
+
+          if (data.cloud_saved) {
+            msgEl.style.color = "#15803d";
+            msgEl.textContent = `✓ Synced to Supabase Cloud + CSV [${r.patient_name}]: ${vitalsSummary}`;
+          } else {
+            msgEl.style.color = "#b45309";
+            msgEl.textContent = `⚠ Saved Locally to CSV Only (Cloud Offline) [${r.patient_name}]: ${vitalsSummary}`;
+          }
+        } else {
+          msgEl.style.color = "#dc2626";
+          msgEl.textContent = "Failed to save reading.";
+        }
+      } catch (err) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Network error while saving reading.";
+      }
+    }
+
+    fetch("/api/me").then(r => r.json()).then(d => renderPatientBio(d.patient));
+
+    let currentCodeMtime = null;
+    setInterval(async () => {
+      try {
+        const res = await fetch("/api/dev-version", { cache: "no-store" });
+        if (!res.ok) return;
+        const { mtime } = await res.json();
+        if (currentCodeMtime === null) {
+          currentCodeMtime = mtime;
+        } else if (mtime !== currentCodeMtime) {
+          window.location.reload();
+        }
+      } catch (_) {}
+    }, 1000);
+  </script>
+</body>
+</html>

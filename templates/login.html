@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>PACE Kiosk — Patient Login</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+    }
+
+    body {
+      background: #020a06;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+
+    .kiosk-frame {
+      width: 1024px;
+      height: 600px;
+      background: #e6f4ec;
+      color: #064e3b;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 20px 28px;
+      position: relative;
+      overflow: hidden;
+      border: 1px solid #bbf7d0;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand-cluster {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+    .mini-logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .mini-icon {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(145deg, #22c55e, #15803d);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .mini-title {
+      font-weight: 800;
+      font-size: 1rem;
+      color: #064e3b;
+      line-height: 1.1;
+    }
+    .mini-sub {
+      font-size: 0.72rem;
+      color: #15803d;
+    }
+
+    .lang-pill {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      background: #ffffff;
+      border: 1px solid #bbf7d0;
+      padding: 4px 8px;
+      border-radius: 999px;
+      box-shadow: 0 2px 8px rgba(6, 78, 59, 0.06);
+      font-size: 0.75rem;
+      font-weight: 700;
+    }
+    .lang-btn {
+      border: none;
+      background: transparent;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      font-weight: 700;
+      color: #166534;
+    }
+    .lang-btn.active {
+      background: #16a34a;
+      color: #ffffff;
+    }
+
+    .clock-box {
+      text-align: right;
+    }
+    .clock-time {
+      font-size: 0.92rem;
+      font-weight: 800;
+      color: #064e3b;
+    }
+    .clock-date {
+      font-size: 0.82rem;
+      color: #15803d;
+    }
+
+    /* Centered Card */
+    .center-wrap {
+      flex: 1;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+
+    .login-card {
+      background: #ffffff;
+      border: 1px solid #bbf7d0;
+      width: 580px;
+      border-radius: 26px;
+      padding: 32px 38px;
+      box-shadow: 0 18px 40px rgba(6, 78, 59, 0.09);
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+    }
+    .card-icon {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      background: linear-gradient(145deg, #22c55e, #15803d);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      flex-shrink: 0;
+    }
+    .card-header h2 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: #064e3b;
+    }
+    .card-header p {
+      font-size: 0.82rem;
+      color: #15803d;
+      margin-top: 2px;
+    }
+
+    .name-inputs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 14px;
+      margin-top: 4px;
+    }
+
+    .input-box {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .input-box label {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #166534;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    /* Light green input holders for Last Name and First Name */
+    .input-box input {
+      background: #dcfce7;
+      border: 1.5px solid #86efac;
+      border-radius: 14px;
+      padding: 14px 16px;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: #052e16;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .input-box input::placeholder {
+      color: #4d7c5f;
+      font-weight: 600;
+    }
+    .input-box input:focus {
+      outline: none;
+      background: #f0fdf4;
+      border-color: #16a34a;
+    }
+
+    .error-msg {
+      color: #dc2626;
+      font-size: 0.84rem;
+      font-weight: 600;
+      min-height: 20px;
+    }
+
+    .action-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .back-btn {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      border: 1.5px solid #86efac;
+      background: #f0fdf4;
+      color: #064e3b;
+      font-size: 1.2rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .back-btn:hover {
+      background: #dcfce7;
+    }
+    .start-btn {
+      flex: 1;
+      height: 48px;
+      border-radius: 13px;
+      border: none;
+      background: #16a34a;
+      color: #ffffff;
+      font-size: 1rem;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+    }
+    .start-btn:hover {
+      background: #15803d;
+    }
+
+    .register-prompt {
+      text-align: center;
+      font-size: 0.86rem;
+      color: #166534;
+      padding-top: 8px;
+      border-top: 1px solid #dcfce7;
+    }
+    .register-prompt a {
+      color: #15803d;
+      font-weight: 800;
+      text-decoration: none;
+      cursor: pointer;
+    }
+    .register-prompt a:hover {
+      text-decoration: underline;
+    }
+
+    /* Registration Modal Overlay (Matching Light Green Theme) */
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 78, 59, 0.45);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .reg-card {
+      background: #ffffff;
+      border: 1px solid #bbf7d0;
+      width: 740px;
+      max-height: 550px;
+      border-radius: 22px;
+      padding: 22px 26px;
+      box-shadow: 0 20px 50px rgba(6, 78, 59, 0.22);
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+    }
+    .reg-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #dcfce7;
+      padding-bottom: 10px;
+    }
+    .reg-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .reg-field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+    .reg-field label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: #166534;
+    }
+    .reg-field input, .reg-field select {
+      background: #dcfce7;
+      border: 1.5px solid #86efac;
+      border-radius: 9px;
+      padding: 8px 10px;
+      font-size: 0.85rem;
+      color: #052e16;
+      font-weight: 600;
+    }
+    .reg-field input:focus, .reg-field select:focus {
+      outline: none;
+      border-color: #16a34a;
+      background: #f0fdf4;
+    }
+  </style>
+</head>
+<body>
+  <div class="kiosk-frame">
+    <div class="topbar">
+      <div class="brand-cluster">
+        <div class="mini-logo">
+          <div class="mini-icon">
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <div class="mini-title">PACE Kiosk</div>
+            <div class="mini-sub">Medical Point of Care</div>
+          </div>
+        </div>
+
+        <div class="lang-pill">
+          <span style="padding-left:4px; color:#15803d;">🌐</span>
+          <button type="button" class="lang-btn active" id="btn-en" onclick="setLang('en')">EN</button>
+          <span style="color:#bbf7d0;">|</span>
+          <button type="button" class="lang-btn" id="btn-tl" onclick="setLang('tl')">TL</button>
+        </div>
+      </div>
+
+      <div class="clock-box">
+        <div class="clock-time" id="clock-time">08:38 PM</div>
+        <div class="clock-date" id="clock-date">Sun, Dec 13</div>
+      </div>
+    </div>
+
+    <div class="center-wrap">
+      <form class="login-card" onsubmit="handleNameLogin(event)">
+        <div class="card-header">
+          <div class="card-icon">
+            <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffffff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+            </svg>
+          </div>
+          <div>
+            <h2 id="lbl-card-title">PACE Point of Care</h2>
+            <p id="lbl-card-sub">Enter your Last Name and First Name to begin your session</p>
+          </div>
+        </div>
+
+        <div class="name-inputs">
+          <div class="input-box">
+            <label id="lbl-last">Last Name *</label>
+            <input type="text" id="login-last" required placeholder="e.g. Dela Cruz" autocomplete="off" />
+          </div>
+          <div class="input-box">
+            <label id="lbl-first">First Name *</label>
+            <input type="text" id="login-first" required placeholder="e.g. Juan" autocomplete="off" />
+          </div>
+        </div>
+
+        <div class="error-msg" id="login-error"></div>
+
+        <div class="action-row">
+          <button type="button" class="back-btn" title="Back to Intro" onclick="window.location.href='/'">←</button>
+          <button type="submit" class="start-btn" id="btn-start">Start Session →</button>
+        </div>
+
+        <div class="register-prompt">
+          <span id="lbl-cant">Can't login?</span>
+          <a onclick="openRegisterModal()" id="lbl-reg-link">Register here.</a>
+        </div>
+      </form>
+    </div>
+
+    <div class="modal-backdrop" id="reg-modal">
+      <div class="reg-card">
+        <div class="reg-top">
+          <div>
+            <h3 style="font-size:1.15rem; color:#064e3b;">New Patient Registration</h3>
+            <p style="font-size:0.78rem; color:#15803d;">Create your patient record to enter the vital signs kiosk</p>
+          </div>
+          <button type="button" onclick="closeRegisterModal()" style="border:1.5px solid #86efac; background:#f0fdf4; color:#064e3b; padding:6px 14px; border-radius:8px; font-weight:700; cursor:pointer;">Close</button>
+        </div>
+
+        <form onsubmit="handleRegister(event)">
+          <div class="reg-grid">
+            <div class="reg-field">
+              <label>Last Name *</label>
+              <input type="text" id="reg-last" required placeholder="Dela Cruz" />
+            </div>
+            <div class="reg-field">
+              <label>First Name *</label>
+              <input type="text" id="reg-first" required placeholder="Juan" />
+            </div>
+            <div class="reg-field">
+              <label>Patient ID / MRN (Optional)</label>
+              <input type="text" id="reg-mrn" placeholder="Auto-generated if blank" />
+            </div>
+
+            <div class="reg-field">
+              <label>Date of Birth</label>
+              <input type="date" id="reg-dob" />
+            </div>
+            <div class="reg-field">
+              <label>Age</label>
+              <input type="number" id="reg-age" min="0" max="130" placeholder="38" />
+            </div>
+            <div class="reg-field">
+              <label>Sex</label>
+              <select id="reg-sex">
+                <option value="">Select...</option>
+                <option value="Male">Male</option>
+                <option value="Female">Female</option>
+              </select>
+            </div>
+
+            <div class="reg-field">
+              <label>Civil Status</label>
+              <select id="reg-civil">
+                <option value="">Select...</option>
+                <option value="Single">Single</option>
+                <option value="Married">Married</option>
+                <option value="Widowed">Widowed</option>
+                <option value="Separated">Separated</option>
+              </select>
+            </div>
+            <div class="reg-field">
+              <label>Phone Number</label>
+              <input type="text" id="reg-phone" placeholder="0917-000-0000" />
+            </div>
+            <div class="reg-field">
+              <label>PhilHealth ID</label>
+              <input type="text" id="reg-philhealth" placeholder="12-345678901-2" />
+            </div>
+
+            <div class="reg-field">
+              <label>Occupation</label>
+              <input type="text" id="reg-occ" placeholder="Teacher" />
+            </div>
+            <div class="reg-field">
+              <label>Allergies</label>
+              <input type="text" id="reg-allergies" placeholder="None" />
+            </div>
+            <div class="reg-field">
+              <label>Spouse Full Name (Optional)</label>
+              <input type="text" id="reg-spouse" placeholder="Maria Dela Cruz" />
+            </div>
+          </div>
+
+          <div class="error-msg" id="reg-error" style="margin-top:8px;"></div>
+          <div style="display:flex; justify-content:flex-end; margin-top:8px;">
+            <button type="submit" class="start-btn" style="flex:none; padding:0 24px;">Save & Go to Kiosk →</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const copy = {
+      en: {
+        sub: "Enter your Last Name and First Name to begin your session",
+        last: "Last Name *",
+        first: "First Name *",
+        start: "Start Session →",
+        cant: "Can't login?",
+        reg: "Register here.",
+      },
+      tl: {
+        sub: "Ilagay ang iyong Apelyido at Pangalan upang magsimula",
+        last: "Apelyido (Last Name) *",
+        first: "Pangalan (First Name) *",
+        start: "Simulan ang Sesyon →",
+        cant: "Hindi makapag-login?",
+        reg: "Magrehistro dito.",
+      },
+    };
+
+    function setLang(lang) {
+      document.getElementById("btn-en").classList.toggle("active", lang === "en");
+      document.getElementById("btn-tl").classList.toggle("active", lang === "tl");
+      document.getElementById("lbl-card-sub").textContent = copy[lang].sub;
+      document.getElementById("lbl-last").textContent = copy[lang].last;
+      document.getElementById("lbl-first").textContent = copy[lang].first;
+      document.getElementById("btn-start").textContent = copy[lang].start;
+      document.getElementById("lbl-cant").textContent = copy[lang].cant;
+      document.getElementById("lbl-reg-link").textContent = copy[lang].reg;
+    }
+
+    function updateClock() {
+      const now = new Date();
+      document.getElementById("clock-time").textContent = now.toLocaleTimeString("en-US", {
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      });
+      document.getElementById("clock-date").textContent = now.toLocaleDateString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+      });
+    }
+    updateClock();
+    setInterval(updateClock, 1000);
+
+    function openRegisterModal() {
+      document.getElementById("reg-last").value = document.getElementById("login-last").value;
+      document.getElementById("reg-first").value = document.getElementById("login-first").value;
+      document.getElementById("reg-modal").classList.add("open");
+    }
+
+    function closeRegisterModal() {
+      document.getElementById("reg-modal").classList.remove("open");
+      document.getElementById("reg-error").textContent = "";
+    }
+
+    async function handleNameLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("login-error");
+      errEl.textContent = "";
+
+      const lastName = document.getElementById("login-last").value.trim();
+      const firstName = document.getElementById("login-first").value.trim();
+
+      const res = await fetch("/api/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ last_name: lastName, first_name: firstName }),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        errEl.innerHTML = `${data.error || "Patient record not found."} <a style="color:#15803d; text-decoration:underline; cursor:pointer;" onclick="openRegisterModal()">Register here.</a>`;
+        return;
+      }
+
+      window.location.href = "/kiosk";
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const errEl = document.getElementById("reg-error");
+      errEl.textContent = "";
+
+      const payload = {
+        last_name: document.getElementById("reg-last").value.trim(),
+        first_name: document.getElementById("reg-first").value.trim(),
+        mrn: document.getElementById("reg-mrn").value.trim(),
+        dob: document.getElementById("reg-dob").value,
+        age: document.getElementById("reg-age").value,
+        sex: document.getElementById("reg-sex").value,
+        civil_status: document.getElementById("reg-civil").value,
+        phone: document.getElementById("reg-phone").value.trim(),
+        philhealth_id: document.getElementById("reg-philhealth").value.trim(),
+        occupation: document.getElementById("reg-occ").value.trim(),
+        allergies: document.getElementById("reg-allergies").value.trim(),
+        spouse_name: document.getElementById("reg-spouse").value.trim(),
+      };
+
+      const res = await fetch("/api/register", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+
+      if (!res.ok || !data.ok) {
+        errEl.textContent = data.error || "Registration failed.";
+        return;
+      }
+
+      window.location.href = "/kiosk";
+    }
+  </script>
+</body>
+</html>
