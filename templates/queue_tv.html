@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PACE Queue TV</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body {
+      background: linear-gradient(180deg, #e7f3ec 0%, #c8e3d2 65%, #5b936d 100%);
+      color: #0b3b24;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      padding: 18px 22px 14px;
+      overflow: hidden;
+    }
+
+    .tv-title {
+      text-align: center;
+      font-size: clamp(2rem, 4.2vw, 3.6rem);
+      font-weight: 900;
+      letter-spacing: 0.03em;
+      color: #0b3b24;
+      text-transform: uppercase;
+      line-height: 1.05;
+      margin-bottom: 12px;
+      font-family: Impact, 'Arial Black', system-ui, sans-serif;
+    }
+
+    .announcement-bar {
+      background: #2f5d44;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 8px 18px;
+      margin-bottom: 14px;
+      overflow: hidden;
+      white-space: nowrap;
+      box-shadow: 0 3px 10px rgba(11, 59, 36, 0.15);
+    }
+    .marquee-text {
+      display: inline-block;
+      padding-left: 100%;
+      font-weight: 700;
+      font-size: 1.05rem;
+      animation: scrollBanner 22s linear infinite;
+    }
+    @keyframes scrollBanner {
+      0% { transform: translateX(0); }
+      100% { transform: translateX(-100%); }
+    }
+
+    .doctors-grid {
+      flex: 1;
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 16px;
+      min-height: 0;
+    }
+
+    .doc-card {
+      background: #ffffff;
+      border: 2px solid #1e4d35;
+      border-radius: 12px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 26px 20px 22px;
+      box-shadow: 0 8px 20px rgba(11, 59, 36, 0.1);
+      transition: transform 0.25s, box-shadow 0.25s;
+    }
+    .doc-card.calling {
+      border-color: #16a34a;
+      box-shadow: 0 0 0 6px rgba(34, 197, 94, 0.35);
+      transform: scale(1.01);
+    }
+
+    .doc-name {
+      font-size: clamp(1.8rem, 2.8vw, 2.5rem);
+      font-weight: 900;
+      color: #0b3b24;
+      font-family: Impact, 'Arial Black', system-ui, sans-serif;
+      letter-spacing: 0.02em;
+    }
+
+    .now-serving {
+      font-size: clamp(4.5rem, 8.5vw, 7.5rem);
+      font-weight: 900;
+      color: #0b3b24;
+      font-family: Impact, 'Arial Black', system-ui, sans-serif;
+      line-height: 1;
+    }
+
+    .history-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      align-items: center;
+    }
+    .hist-row {
+      display: flex;
+      align-items: baseline;
+      gap: 10px;
+    }
+    .hist-lbl {
+      font-size: 0.9rem;
+      font-weight: 800;
+      color: #94a3b8;
+      letter-spacing: 0.04em;
+    }
+    .hist-val {
+      font-size: 1.55rem;
+      font-weight: 900;
+      color: #0b3b24;
+      font-family: Impact, 'Arial Black', system-ui, sans-serif;
+    }
+
+    .empty-board {
+      flex: 1;
+      background: rgba(255, 255, 255, 0.85);
+      border: 2px dashed #2f5d44;
+      border-radius: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: center;
+      gap: 8px;
+      color: #0b3b24;
+    }
+
+    .tv-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 12px;
+    }
+    .tv-btn {
+      background: #ffffff;
+      border: 1.5px solid #1e4d35;
+      color: #0b3b24;
+      padding: 6px 14px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tv-btn.active {
+      background: #0b3b24;
+      color: #ffffff;
+    }
+  </style>
+</head>
+<body>
+  <div class="tv-title">HEALTH CENTER QUEUEING SYSTEM</div>
+
+  <div class="announcement-bar">
+    <div class="marquee-text" id="announcement-text">Welcome! Please wait for your number to be called.</div>
+  </div>
+
+  <div class="doctors-grid" id="doctors-grid"></div>
+
+  <div class="tv-footer">
+    <button class="tv-btn" id="sound-btn" onclick="toggleSound()">Turn on sound (S)</button>
+    <button class="tv-btn" onclick="toggleFullscreen()">Full screen (F)</button>
+  </div>
+
+  <script>
+    let soundEnabled = false;
+    let lastAnnouncedMap = {};
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById("sound-btn");
+      btn.textContent = soundEnabled ? "Sound ON (S)" : "Turn on sound (S)";
+      btn.classList.toggle("active", soundEnabled);
+      if (soundEnabled && "speechSynthesis" in window) {
+        const u = new SpeechSynthesisUtterance("Queue voice announcements enabled.");
+        window.speechSynthesis.speak(u);
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key.toLowerCase() === "s") toggleSound();
+      if (e.key.toLowerCase() === "f") toggleFullscreen();
+    });
+
+    function announceCall(queueNumber, doctorName) {
+      if (!soundEnabled || !("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      const msg = new SpeechSynthesisUtterance(
+        `Now serving number ${queueNumber}. Please proceed to ${doctorName}.`
+      );
+      msg.rate = 0.92;
+      window.speechSynthesis.speak(msg);
+    }
+
+    async function refreshQueueBoard() {
+      try {
+        const res = await fetch("/api/queue/state");
+        const data = await res.json();
+
+        const annEl = document.getElementById("announcement-text");
+        if (data.announcement && annEl.textContent !== data.announcement) {
+          annEl.textContent = data.announcement;
+        }
+
+        const grid = document.getElementById("doctors-grid");
+        const activeDocs = data.doctors || [];
+
+        if (activeDocs.length === 0) {
+          grid.innerHTML = `
+            <div class="empty-board">
+              <div style="font-size:1.5rem; font-weight:800;">No Doctors Currently On Duty</div>
+              <div style="font-size:0.95rem; color:#2f5d44;">Configure active doctors in the Help Desk console (/helpdesk).</div>
+            </div>`;
+          return;
+        }
+
+        grid.innerHTML = activeDocs.map(doc => {
+          const callToken = `${doc.now_serving}_${doc.called_at || ""}`;
+          const prevToken = lastAnnouncedMap[doc.id];
+          const isNewCall = doc.now_serving !== "0" && prevToken && prevToken !== callToken;
+          if (isNewCall) {
+            announceCall(doc.now_serving, doc.name);
+          }
+          lastAnnouncedMap[doc.id] = callToken;
+
+          return `
+            <div class="doc-card ${isNewCall ? "calling" : ""}">
+              <div class="doc-name">${doc.name}</div>
+              <div class="now-serving">${doc.now_serving}</div>
+              <div class="history-stack">
+                <div class="hist-row">
+                  <span class="hist-lbl">PREV #:</span>
+                  <span class="hist-val">${doc.prev_num || "---"}</span>
+                </div>
+                <div class="hist-row">
+                  <span class="hist-lbl">NEXT #:</span>
+                  <span class="hist-val">${doc.next_num || "---"}</span>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      } catch (e) {}
+    }
+
+    refreshQueueBoard();
+    setInterval(refreshQueueBoard, 2000);
+  </script>
+</body>
+</html>

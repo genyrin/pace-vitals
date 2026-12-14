@@ -2,82 +2,397 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Live Vital Signs Monitor</title>
+  <meta name="viewport" content="width=1024, initial-scale=1.0" />
+  <title>P.A.C.E. Patient Kiosk</title>
   <style>
     :root {
-      --bg: #0f172a;
-      --card: #1e293b;
-      --border: #334155;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #38bdf8;
-      --bp-accent: #f472b6;
-      --ok: #22c55e;
-      --warn: #f59e0b;
-      --err: #ef4444;
+      --bg: #e6f4ec;
+      --card: #ffffff;
+      --subcard: #f0fdf4;
+      --border: #bbf7d0;
+      --text: #064e3b;
+      --muted: #15803d;
+      --accent: #16a34a;
+      --bp-accent: #d97706;
+      --ok: #15803d;
+      --warn: #b45309;
+      --err: #dc2626;
     }
-{ box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+
+    * {
+      box-sizing: border-box;
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+
     body {
-      margin: 0; padding: 24px;
-      background: var(--bg); color: var(--text);
-      display: flex; flex-direction: column; align-items: center;
+      margin: 0;
+      background: #020a06;
+      color: var(--text);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
     }
-    .container { width: 100%; max-width: 1050px; }
+
+    .pi-screen {
+      width: 1024px;
+      height: 600px;
+      background: var(--bg);
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 10px;
+      overflow: hidden;
+      border: 1px solid #86efac;
+      position: relative;
+    }
+
     header {
-      display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 24px; flex-wrap: wrap; gap: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1.5px solid #bbf7d0;
+      padding-bottom: 8px;
+      gap: 10px;
     }
-    h1 { margin: 0; font-size: 1.5rem; }
+    .header-left h1 {
+      margin: 0;
+      font-size: 1.2rem;
+      font-weight: 800;
+      letter-spacing: 0.03em;
+      color: #064e3b;
+    }
+    .header-left .sub {
+      color: var(--muted);
+      font-size: 0.76rem;
+      margin-top: 2px;
+      font-weight: 500;
+    }
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
     .badge {
-      padding: 6px 12px; border-radius: 999px; font-size: 0.85rem; font-weight: 600;
-      background: #1e293b; border: 1px solid var(--border);
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 700;
+      background: var(--card);
+      border: 1px solid var(--border);
+      box-shadow: 0 2px 6px rgba(6, 78, 59, 0.05);
     }
-    .grid {
-      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-      gap: 16px; margin-bottom: 24px;
+    .auth-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text);
+      box-shadow: 0 2px 6px rgba(6, 78, 59, 0.05);
+    }
+    .btn-sm {
+      padding: 5px 11px;
+      font-size: 0.76rem;
+      border-radius: 6px;
+    }
+    .btn-danger {
+      background: var(--err);
+      color: #ffffff;
+    }
+
+    /* Dynamic Personal Bio & Family Composition */
+    .bio-panel {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px;
+      display: none;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 14px;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
+    }
+    .bio-panel.visible {
+      display: grid;
+    }
+    .section-title {
+      font-size: 0.82rem;
+      font-weight: 800;
+      color: var(--accent);
+      margin: 0 0 6px 0;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .bio-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 4px 14px;
+      font-size: 0.78rem;
+    }
+    .bio-row {
+      display: none;
+      gap: 6px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .bio-row.visible {
+      display: flex;
+    }
+    .bio-key {
+      font-weight: 700;
+      color: #064e3b;
+      min-width: 108px;
+    }
+    .bio-val {
+      color: #166534;
+      font-weight: 600;
+    }
+
+    .family-box {
+      border-left: 1px solid var(--border);
+      padding-left: 14px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .family-box.visible {
+      display: flex;
+    }
+    .fam-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .fam-item {
+      background: var(--subcard);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.76rem;
+    }
+    .fam-role {
+      font-size: 0.68rem;
+      color: var(--muted);
+      font-weight: 700;
+    }
+    .fam-name {
+      font-weight: 700;
+      color: var(--text);
+    }
+    .fam-meta {
+      color: var(--muted);
+      font-size: 0.72rem;
+    }
+    .help-note {
+      font-size: 0.68rem;
+      color: #4d7c5f;
+      margin-top: 4px;
+    }
+
+    /* Vital Signs Grid */
+    .vitals-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      flex: 1;
     }
     .card {
-      background: var(--card); border: 1px solid var(--border);
-      border-radius: 14px; padding: 20px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
     }
-    .label { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
-    .value { font-size: 2.3rem; font-weight: 700; margin: 10px 0; color: var(--accent); }
-    .value.bp { color: var(--bp-accent); }
-    .sub { color: var(--muted); font-size: 0.88rem; line-height: 1.4; }
+    .label {
+      color: #166534;
+      font-size: 0.73rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .value {
+      font-size: 2.05rem;
+      font-weight: 800;
+      margin: 4px 0;
+      color: var(--accent);
+    }
+    .value.bp {
+      color: var(--bp-accent);
+    }
+    .sub {
+      color: #3f624c;
+      font-size: 0.76rem;
+      font-weight: 500;
+      line-height: 1.3;
+    }
+
+    /* Bottom Action Bar */
     .actions {
-      display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
-      background: var(--card); border: 1px solid var(--border);
-      padding: 16px 20px; border-radius: 14px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      padding: 10px 14px;
+      border-radius: 12px;
+      box-shadow: 0 4px 14px rgba(6, 78, 59, 0.05);
     }
     button {
-      background: var(--accent); color: #0f172a; border: none;
-      padding: 10px 18px; border-radius: 8px; font-weight: 700; cursor: pointer;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      padding: 9px 15px;
+      border-radius: 8px;
+      font-size: 0.82rem;
+      font-weight: 800;
+      cursor: pointer;
     }
-    button.bp-btn { background: var(--bp-accent); }
-    button:disabled { opacity: 0.5; cursor: not-allowed; }
-    button:hover:not(:disabled) { opacity: 0.9; }
-    #save-msg { color: var(--ok); font-size: 0.9rem; }
+    button.bp-btn {
+      background: #f59e0b;
+      color: #1c1917;
+    }
+    button.queue-btn {
+      background: #064e3b;
+      color: #ffffff;
+    }
+    button:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    button:hover:not(:disabled) {
+      opacity: 0.92;
+    }
+    #save-msg {
+      color: var(--ok);
+      font-size: 0.78rem;
+      font-weight: 700;
+      margin-left: auto;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Queue Selection Modal */
+    .q-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(6, 78, 59, 0.55);
+      display: none;
+      justify-content: center;
+      align-items: center;
+      z-index: 50;
+    }
+    .q-backdrop.open {
+      display: flex;
+    }
+    .q-modal {
+      background: #ffffff;
+      border: 1.5px solid #86efac;
+      border-radius: 20px;
+      width: 560px;
+      padding: 24px 28px;
+      box-shadow: 0 20px 45px rgba(6, 78, 59, 0.25);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .visit-options {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+    }
+    .visit-card {
+      background: #f0fdf4;
+      border: 2px solid #bbf7d0;
+      border-radius: 14px;
+      padding: 16px 10px;
+      text-align: center;
+      cursor: pointer;
+      font-weight: 800;
+      color: #064e3b;
+      transition: all 0.15s;
+    }
+    .visit-card:hover,
+    .visit-card.selected {
+      background: #16a34a;
+      border-color: #15803d;
+      color: #ffffff;
+    }
+    .ticket-receipt {
+      background: #dcfce7;
+      border: 2px dashed #16a34a;
+      border-radius: 16px;
+      padding: 18px;
+      text-align: center;
+      display: none;
+    }
+    .ticket-receipt.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
-  <div class="container">
+  <div class="pi-screen">
     <header>
-      <div>
-        <h1>Vital Signs Telemetry</h1>
+      <div class="header-left">
+        <h1>P.A.C.E. Patient Kiosk</h1>
         <div class="sub" id="timestamp">Waiting for hardware stream...</div>
       </div>
-      <div class="badge" id="hw-badge">Connecting...</div>
+
+      <div class="header-right">
+        <div class="badge" id="hw-badge">Connecting...</div>
+        <div class="auth-pill">
+          <span id="user-greeting">Loading patient...</span>
+          <button class="btn-sm btn-danger" onclick="logoutUser()">Log Out</button>
+        </div>
+      </div>
     </header>
 
-
-    <div class="grid">
-      <div class="card">
-        <div class="label">Estimated Body Temp (MLX90614)</div>
-        <div class="value" id="body-temp">-- °C</div>
-        <div class="sub" id="temp-sub">Skin: -- °C | Ambient: -- °C</div>
+    <!-- Dynamic Personal Bio & Family Composition -->
+    <section class="bio-panel" id="bio-panel">
+      <div>
+        <div class="section-title">Personal Information</div>
+        <div class="bio-grid">
+          <div class="bio-row" id="row-name"><span class="bio-key">Name:</span><span class="bio-val" id="pt-name"></span></div>
+          <div class="bio-row" id="row-civil"><span class="bio-key">Civil status:</span><span class="bio-val" id="pt-civil"></span></div>
+          <div class="bio-row" id="row-mrn"><span class="bio-key">Patient ID (MRN):</span><span class="bio-val" id="pt-mrn"></span></div>
+          <div class="bio-row" id="row-phone"><span class="bio-key">Phone:</span><span class="bio-val" id="pt-phone"></span></div>
+          <div class="bio-row" id="row-dob"><span class="bio-key">Date of birth:</span><span class="bio-val" id="pt-dob"></span></div>
+          <div class="bio-row" id="row-occ"><span class="bio-key">Occupation:</span><span class="bio-val" id="pt-occ"></span></div>
+          <div class="bio-row" id="row-age-sex"><span class="bio-key">Age / Sex:</span><span class="bio-val" id="pt-age-sex"></span></div>
+          <div class="bio-row" id="row-philhealth"><span class="bio-key">PhilHealth ID:</span><span class="bio-val" id="pt-philhealth"></span></div>
+          <div class="bio-row" id="row-allergies"><span class="bio-key">Allergies:</span><span class="bio-val" id="pt-allergies"></span></div>
+        </div>
       </div>
 
+      <div class="family-box" id="family-box">
+        <div>
+          <div class="section-title">Family Composition</div>
+          <div class="fam-cards" id="fam-cards"></div>
+        </div>
+        <div class="help-note">To change any of this, please tell the help desk.</div>
+      </div>
+    </section>
+
+    <!-- Live Vital Signs Monitoring -->
+    <section class="vitals-grid">
+      <div class="card">
+        <div class="label">Body Temp (MLX90614)</div>
+        <div class="value" id="body-temp">-- °C</div>
+        <div class="sub" id="temp-sub">Skin: -- °C | Amb: -- °C</div>
+      </div>
 
       <div class="card">
         <div class="label">Heart Rate (MAX30102)</div>
@@ -85,92 +400,298 @@
         <div class="sub" id="pulse-status">Place finger on sensor</div>
       </div>
 
-
       <div class="card">
         <div class="label">Blood Oxygen (MAX30102)</div>
         <div class="value" id="spo2">-- %</div>
         <div class="sub">SpO₂ Optical Saturation</div>
       </div>
 
-
       <div class="card">
-        <div class="label">Blood Pressure (OMRON BLE)</div>
+        <div class="label">Blood Pressure (OMRON)</div>
         <div class="value bp" id="bp-val">-- / --</div>
-        <div class="sub" id="bp-status">Press BT on cuff, then click Sync</div>
+        <div class="sub" id="bp-status">Press BT on cuff, then Sync</div>
       </div>
-    </div>
+    </section>
 
-
+    <!-- Action Controls -->
     <div class="actions">
       <button class="bp-btn" id="sync-bp-btn" onclick="syncBP()">Sync OMRON BP (Bluetooth)</button>
-      <button onclick="saveSnapshot()">Record All Vitals to CSV</button>
+      <button onclick="saveSnapshot()">Save Vitals (Cloud & CSV)</button>
+      <button class="queue-btn" onclick="openQueueModal()">Take Your Queue No.</button>
       <span id="save-msg"></span>
     </div>
-  </div>
 
+    <!-- Take Your Queue No. Modal -->
+    <div class="q-backdrop" id="queue-modal">
+      <div class="q-modal">
+        <div style="display:flex; justify-content:space-between; align-items:center;">
+          <h3 style="margin:0; color:#064e3b; font-size:1.2rem;">Take Your Queue Number</h3>
+          <button type="button" onclick="closeQueueModal()" style="background:#f0fdf4; color:#064e3b; border:1px solid #86efac; padding:5px 12px;">Close</button>
+        </div>
+
+        <div id="queue-form-area" style="display:flex; flex-direction:column; gap:12px;">
+          <div style="font-size:0.82rem; color:#15803d; font-weight:700;">1. Select Purpose of Visit:</div>
+          <div class="visit-options">
+            <div class="visit-card selected" data-type="Checkup" onclick="selectVisitType(this)">Checkup</div>
+            <div class="visit-card" data-type="Follow Up Checkup" onclick="selectVisitType(this)">Follow Checkup</div>
+            <div class="visit-card" data-type="Consultation" onclick="selectVisitType(this)">Consultation</div>
+          </div>
+
+          <div style="display:flex; flex-direction:column; gap:5px;">
+            <label style="font-size:0.78rem; font-weight:700; color:#166534;">2. Chief Complaint / Symptoms (Optional):</label>
+            <input type="text" id="queue-concern" placeholder="e.g. Fever, cough, follow-up BP check..."
+                   style="background:#f0fdf4; border:1.5px solid #86efac; border-radius:10px; padding:10px 12px; font-size:0.9rem; color:#052e16;" />
+          </div>
+
+          <div id="queue-err" style="color:#dc2626; font-size:0.82rem; font-weight:700;"></div>
+          <button type="button" id="gen-queue-btn" onclick="submitQueueRequest()" style="padding:12px; font-size:0.95rem;">Generate Queue Ticket →</button>
+        </div>
+
+        <div class="ticket-receipt" id="ticket-receipt">
+          <div style="font-size:0.78rem; font-weight:800; color:#166534; text-transform:uppercase;">Your Queue Number</div>
+          <div id="issued-q-num" style="font-size:3.2rem; font-weight:900; color:#064e3b; line-height:1.1; margin:6px 0;">--</div>
+          <div id="issued-q-meta" style="font-size:0.88rem; font-weight:700; color:#15803d;"></div>
+          <div style="font-size:0.76rem; color:#166534; margin-top:8px;">Please proceed to the waiting area and watch the Queue Monitor.</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <script>
     const evtSource = new EventSource("/stream");
     const hwBadge = document.getElementById("hw-badge");
     const syncBpBtn = document.getElementById("sync-bp-btn");
+    let selectedVisitType = "Checkup";
 
+    async function logoutUser() {
+      await fetch("/api/logout", { method: "POST" });
+      window.location.href = "/";
+    }
+
+    function openQueueModal() {
+      document.getElementById("queue-form-area").style.display = "flex";
+      document.getElementById("ticket-receipt").classList.remove("visible");
+      document.getElementById("queue-err").textContent = "";
+      document.getElementById("queue-concern").value = "";
+      document.getElementById("queue-modal").classList.add("open");
+    }
+
+    function closeQueueModal() {
+      document.getElementById("queue-modal").classList.remove("open");
+    }
+
+    function selectVisitType(el) {
+      document.querySelectorAll(".visit-card").forEach(c => c.classList.remove("selected"));
+      el.classList.add("selected");
+      selectedVisitType = el.dataset.type;
+    }
+
+    async function submitQueueRequest() {
+      const errEl = document.getElementById("queue-err");
+      const btn = document.getElementById("gen-queue-btn");
+      errEl.textContent = "";
+      btn.disabled = true;
+      btn.textContent = "Generating Ticket...";
+
+      try {
+        const concern = document.getElementById("queue-concern").value.trim();
+        const res = await fetch("/api/queue/take", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ visit_type: selectedVisitType, concern }),
+        });
+        const data = await res.json();
+
+        if (!res.ok || !data.ok) {
+          errEl.textContent = data.error || "Unable to issue queue number.";
+          return;
+        }
+
+        document.getElementById("queue-form-area").style.display = "none";
+        document.getElementById("issued-q-num").textContent = data.ticket.queue_number;
+        document.getElementById("issued-q-meta").textContent =
+          `${data.ticket.visit_type} • Assigned to ${data.ticket.doctor_name || "Available Doctor"}`;
+        document.getElementById("ticket-receipt").classList.add("visible");
+      } catch (err) {
+        errEl.textContent = "Network error while generating ticket.";
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = "Generate Queue Ticket →";
+      }
+    }
+
+    function setBioField(rowId, valId, value) {
+      const row = document.getElementById(rowId);
+      const valEl = document.getElementById(valId);
+      if (value !== null && value !== undefined && String(value).trim() !== "") {
+        valEl.textContent = value;
+        row.classList.add("visible");
+        return true;
+      } else {
+        valEl.textContent = "";
+        row.classList.remove("visible");
+        return false;
+      }
+    }
+
+    function renderPatientBio(patient) {
+      const bioPanel = document.getElementById("bio-panel");
+      const familyBox = document.getElementById("family-box");
+      const famCards = document.getElementById("fam-cards");
+      const greeting = document.getElementById("user-greeting");
+
+      if (!patient || typeof patient !== "object" || Object.keys(patient).length === 0) {
+        bioPanel.classList.remove("visible");
+        return;
+      }
+
+      greeting.textContent = `Patient: ${patient.name} (${patient.mrn})`;
+
+      const ageSex = [patient.age, patient.sex].filter(Boolean).join(" • ");
+      const hasAnyBio = [
+        setBioField("row-name", "pt-name", patient.name),
+        setBioField("row-civil", "pt-civil", patient.civil_status),
+        setBioField("row-mrn", "pt-mrn", patient.mrn),
+        setBioField("row-phone", "pt-phone", patient.phone),
+        setBioField("row-dob", "pt-dob", patient.dob),
+        setBioField("row-occ", "pt-occ", patient.occupation),
+        setBioField("row-age-sex", "pt-age-sex", ageSex),
+        setBioField("row-philhealth", "pt-philhealth", patient.philhealth_id),
+        setBioField("row-allergies", "pt-allergies", patient.allergies),
+      ].some(Boolean);
+
+      famCards.innerHTML = "";
+      let hasFamily = false;
+
+      if (patient.spouse && patient.spouse.name) {
+        hasFamily = true;
+        const meta = [patient.spouse.age, patient.spouse.sex].filter(Boolean).join(" • ");
+        const item = document.createElement("div");
+        item.className = "fam-item";
+        item.innerHTML = `
+          <div>
+            <div class="fam-role">Spouse</div>
+            <div class="fam-name">${patient.spouse.name}</div>
+          </div>
+          ${meta ? `<div class="fam-meta">${meta}</div>` : ""}
+        `;
+        famCards.appendChild(item);
+      }
+
+      if (Array.isArray(patient.children) && patient.children.length > 0) {
+        hasFamily = true;
+        const item = document.createElement("div");
+        item.className = "fam-item";
+        item.innerHTML = `
+          <div>
+            <div class="fam-role">Children (${patient.children.length})</div>
+            <div class="fam-name">${patient.children.map(c => c.name || c).join(", ")}</div>
+          </div>
+        `;
+        famCards.appendChild(item);
+      }
+
+      if (hasFamily) {
+        familyBox.classList.add("visible");
+        bioPanel.style.gridTemplateColumns = "1.75fr 1fr";
+      } else {
+        familyBox.classList.remove("visible");
+        bioPanel.style.gridTemplateColumns = "1fr";
+      }
+
+      if (hasAnyBio || hasFamily) {
+        bioPanel.classList.add("visible");
+      } else {
+        bioPanel.classList.remove("visible");
+      }
+    }
 
     evtSource.onmessage = (event) => {
       const d = JSON.parse(event.data);
       document.getElementById("timestamp").textContent = "Last sensor update: " + d.timestamp;
 
+      renderPatientBio(d.patient);
 
       if (d.hardware_online) {
         hwBadge.textContent = "● Hardware Online (I2C + BLE)";
-        hwBadge.style.color = "#22c55e";
+        hwBadge.style.color = "#15803d";
       } else {
         hwBadge.textContent = "● Hardware Offline";
-        hwBadge.style.color = "#ef4444";
+        hwBadge.style.color = "#dc2626";
       }
 
-
-      document.getElementById("body-temp").textContent = d.body_c !== null ? ${d.body_c.toFixed(2)} °C : "-- °C";
+      document.getElementById("body-temp").textContent = d.body_c !== null ? `${d.body_c.toFixed(2)} °C` : "-- °C";
       document.getElementById("temp-sub").textContent =
-        Skin: ${d.skin_c ?? "--"} °C | Amb: ${d.ambient_c ?? "--"} °C (${d.temp_status});
+        `Skin: ${d.skin_c ?? "--"} °C | Amb: ${d.ambient_c ?? "--"} °C (${d.temp_status})`;
 
-
-      document.getElementById("bpm").textContent = d.bpm !== null ? ${d.bpm.toFixed(1)} BPM : "-- BPM";
-      document.getElementById("spo2").textContent = d.spo2 !== null ? ${d.spo2.toFixed(1)} % : "-- %";
+      document.getElementById("bpm").textContent = d.bpm !== null ? `${d.bpm.toFixed(1)} BPM` : "-- BPM";
+      document.getElementById("spo2").textContent = d.spo2 !== null ? `${d.spo2.toFixed(1)} %` : "-- %";
       document.getElementById("pulse-status").textContent = d.pulse_status;
 
-
       if (d.omron_sys !== null && d.omron_dia !== null) {
-        document.getElementById("bp-val").textContent = ${d.omron_sys} / ${d.omron_dia};
+        document.getElementById("bp-val").textContent = `${d.omron_sys} / ${d.omron_dia}`;
       }
       document.getElementById("bp-status").textContent = d.bp_status;
-
 
       syncBpBtn.disabled = d.bp_syncing;
       syncBpBtn.textContent = d.bp_syncing ? "Syncing OMRON..." : "Sync OMRON BP (Bluetooth)";
     };
 
-
     evtSource.onerror = () => {
       hwBadge.textContent = "● Stream Reconnecting...";
-      hwBadge.style.color = "#f59e0b";
+      hwBadge.style.color = "#d97706";
     };
-
 
     async function syncBP() {
       await fetch("/api/sync-bp", { method: "POST" });
     }
 
-
     async function saveSnapshot() {
-      const res = await fetch("/api/save", { method: "POST" });
-      const data = await res.json();
-      if (data.saved) {
-        const r = data.record;
-        const bpStr = r.omron_sys ? ${r.omron_sys}/${r.omron_dia} mmHg : "No BP";
-        document.getElementById("save-msg").textContent =
-          Saved at ${r.timestamp}: ${r.body_c ?? "--"} °C | ${r.bpm ?? "--"} BPM | ${r.spo2 ?? "--"}% | ${bpStr};
+      const msgEl = document.getElementById("save-msg");
+      msgEl.style.color = "var(--muted)";
+      msgEl.textContent = "Saving vital signs...";
+
+      try {
+        const res = await fetch("/api/save", { method: "POST" });
+        const data = await res.json();
+
+        if (data.saved) {
+          const r = data.record;
+          const bpStr = r.omron_sys ? `${r.omron_sys}/${r.omron_dia} mmHg` : "No BP";
+          const vitalsSummary = `${r.body_c ?? "--"} °C | ${r.bpm ?? "--"} BPM | ${r.spo2 ?? "--"}% | ${bpStr}`;
+
+          if (data.cloud_saved) {
+            msgEl.style.color = "#15803d";
+            msgEl.textContent = `✓ Synced to Supabase Cloud + CSV [${r.patient_name}]: ${vitalsSummary}`;
+          } else {
+            msgEl.style.color = "#b45309";
+            msgEl.textContent = `⚠ Saved Locally to CSV Only (Cloud Offline) [${r.patient_name}]: ${vitalsSummary}`;
+          }
+        } else {
+          msgEl.style.color = "#dc2626";
+          msgEl.textContent = "Failed to save reading.";
+        }
+      } catch (err) {
+        msgEl.style.color = "#dc2626";
+        msgEl.textContent = "Network error while saving reading.";
       }
     }
+
+    fetch("/api/me").then(r => r.json()).then(d => renderPatientBio(d.patient));
+
+    let currentCodeMtime = null;
+    setInterval(async () => {
+      try {
+        const res = await fetch("/api/dev-version", { cache: "no-store" });
+        if (!res.ok) return;
+        const { mtime } = await res.json();
+        if (currentCodeMtime === null) {
+          currentCodeMtime = mtime;
+        } else if (mtime !== currentCodeMtime) {
+          window.location.reload();
+        }
+      } catch (_) {}
+    }, 1000);
   </script>
 </body>
 </html>

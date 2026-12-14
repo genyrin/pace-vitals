@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PACE Doctor Dashboard</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: system-ui, -apple-system, 'Segoe UI', sans-serif; }
+    body { background: #f2f8f5; color: #0b3b24; min-height: 100vh; display: flex; flex-direction: column; }
+
+    /* Dark Green Top Header */
+    .topbar {
+      background: #0b3b24;
+      color: #ffffff;
+      padding: 12px 24px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .topbar h1 { font-size: 1.15rem; font-weight: 800; }
+    .doc-controls { display: flex; align-items: center; gap: 12px; font-size: 0.82rem; }
+    .doc-select {
+      background: #145334;
+      color: #ffffff;
+      border: 1px solid #2f7a53;
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-weight: 700;
+    }
+    .duty-pill {
+      padding: 5px 12px;
+      border-radius: 6px;
+      border: 1px solid #4ade80;
+      background: #145334;
+      color: #bbf7d0;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .duty-pill.off { border-color: #f87171; background: #450a0a; color: #fecaca; }
+    .notif-pill {
+      background: #145334;
+      border: 1px solid #2f7a53;
+      padding: 5px 12px;
+      border-radius: 6px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 700;
+    }
+    .notif-badge {
+      background: #ef4444;
+      color: #fff;
+      font-size: 0.72rem;
+      padding: 1px 6px;
+      border-radius: 999px;
+    }
+
+    /* Main Split Workspace */
+    .workspace {
+      flex: 1;
+      display: grid;
+      grid-template-columns: 1fr 1.05fr;
+      gap: 20px;
+      padding: 20px 24px;
+    }
+
+    /* Left Queue Column */
+    .queue-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 14px;
+    }
+    .queue-header h2 { font-size: 1.15rem; color: #0b3b24; }
+    .queue-sub { font-size: 0.78rem; color: #52796f; margin-top: 2px; }
+    .call-next-btn {
+      background: #1b5e3a;
+      color: #ffffff;
+      border: none;
+      padding: 9px 18px;
+      border-radius: 8px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .call-next-btn:disabled { background: #94a3b8; cursor: not-allowed; }
+
+    .queue-list { display: flex; flex-direction: column; gap: 10px; }
+    .q-card {
+      background: #ffffff;
+      border: 1.5px solid #cbd5e1;
+      border-radius: 10px;
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: border-color 0.15s;
+    }
+    .q-card:hover, .q-card.active { border-color: #16a34a; background: #f0fdf4; }
+    .q-card-left { display: flex; align-items: center; gap: 16px; }
+    .q-num { font-size: 1.2rem; font-weight: 900; color: #0b3b24; }
+    .q-pt-name { font-weight: 700; font-size: 0.9rem; color: #0f172a; }
+    .q-concern { font-size: 0.78rem; color: #64748b; margin-top: 2px; }
+    .q-card-right { text-align: right; }
+    .allergy-tag {
+      background: #fee2e2;
+      color: #b91c1c;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: 6px;
+      display: inline-block;
+    }
+    .wait-time { font-size: 0.74rem; color: #64748b; margin-top: 4px; }
+
+    .seen-toggle {
+      margin-top: 16px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: #334155;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    /* Right Rx / SOAP Column */
+    .rx-wrapper { display: flex; flex-direction: column; gap: 10px; }
+    .rx-toolbar { display: flex; gap: 8px; }
+    .tool-btn {
+      padding: 7px 14px;
+      border-radius: 7px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0b3b24;
+      font-size: 0.8rem;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .tool-btn.primary { background: #1b5e3a; color: #ffffff; border-color: #1b5e3a; }
+
+    .rx-sheet {
+      background: #ffffff;
+      border: 1.5px solid #1e4d35;
+      border-radius: 12px;
+      padding: 20px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .rx-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      border-bottom: 1px solid #e2e8f0;
+      padding-bottom: 10px;
+    }
+    .rx-symbol { font-size: 1.7rem; font-weight: 900; color: #0b3b24; }
+    .soap-block label {
+      display: block;
+      font-size: 0.8rem;
+      font-weight: 800;
+      color: #0b3b24;
+    }
+    .soap-block span {
+      display: block;
+      font-size: 0.7rem;
+      color: #64748b;
+      margin-bottom: 4px;
+    }
+    .soap-block textarea, .soap-block input {
+      width: 100%;
+      border: 1px solid #94a3b8;
+      border-radius: 7px;
+      padding: 8px 10px;
+      font-size: 0.84rem;
+      resize: vertical;
+    }
+
+    .med-row {
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      padding: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 6px;
+    }
+    .med-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1fr;
+      gap: 6px;
+    }
+    .med-grid input, .med-sig {
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar">
+    <h1>PACE Doctor Dashboard</h1>
+    <div class="doc-controls">
+      <select class="doc-select" id="doctor-select" onchange="onDoctorChange()"></select>
+      <span id="doc-schedule" style="color:#bbf7d0;"></span>
+      <button class="duty-pill" id="duty-toggle-btn" onclick="toggleMyDuty()">On duty</button>
+      <div class="notif-pill">Notifications <span class="notif-badge" id="waiting-badge">0</span></div>
+    </div>
+  </div>
+
+  <div class="workspace">
+    <!-- Left Column: Ongoing Queue -->
+    <div>
+      <div class="queue-header">
+        <div>
+          <h2>Ongoing Queue</h2>
+          <div class="queue-sub" id="queue-counts">0 waiting · 0 seen today</div>
+        </div>
+        <button class="call-next-btn" id="call-next-btn" onclick="callNextPatient()">Call next</button>
+      </div>
+
+      <div class="queue-list" id="queue-list"></div>
+
+      <div class="seen-toggle" onclick="toggleSeenList()" id="seen-toggle-lbl">▸ Seen today (0)</div>
+      <div class="queue-list" id="seen-list" style="display:none; margin-top:8px;"></div>
+    </div>
+
+    <!-- Right Column: Rx / SOAP Consultation Sheet -->
+    <div class="rx-wrapper">
+      <div class="rx-toolbar" id="rx-toolbar" style="display:none;">
+        <button class="tool-btn primary" onclick="saveConsultation('serving')">Save notes</button>
+        <button class="tool-btn" onclick="callAgain()">Call again</button>
+        <button class="tool-btn" onclick="markNoShow()">No-show</button>
+        <button class="tool-btn" onclick="window.print()">Reprint ticket</button>
+      </div>
+
+      <div class="rx-sheet" id="rx-empty">
+        <div class="rx-symbol">Rx</div>
+        <div style="font-size:0.86rem; color:#475569;">Select a patient from the queue, or call the next patient.</div>
+      </div>
+
+      <div class="rx-sheet" id="rx-active" style="display:none;">
+        <div class="rx-top">
+          <div>
+            <div class="rx-symbol">Rx</div>
+            <div style="font-size:0.84rem; margin-top:4px;">
+              <strong id="rx-pt-name"></strong>
+              <span id="rx-pt-meta" style="color:#475569;"></span>
+            </div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:0.68rem; font-weight:700; color:#64748b;">QUEUE NO.</div>
+            <div id="rx-q-num" style="font-size:1.35rem; font-weight:900; color:#0b3b24;"></div>
+            <div id="rx-date" style="font-size:0.72rem; color:#64748b;"></div>
+          </div>
+        </div>
+
+        <div class="soap-block">
+          <label>S — Subjective</label>
+          <span>Current condition: what the patient feels and reports</span>
+          <textarea id="soap-s" rows="2"></textarea>
+        </div>
+
+        <div class="soap-block">
+          <label>O — Objective</label>
+          <span>What you observed: kiosk vitals & examination findings</span>
+          <textarea id="soap-o" rows="2"></textarea>
+        </div>
+
+        <div class="soap-block">
+          <label>A — Assessment</label>
+          <span>Clinical diagnosis</span>
+          <textarea id="soap-a" rows="2"></textarea>
+        </div>
+
+        <div class="soap-block">
+          <label>P — Plan</label>
+          <span>What the patient should do: treatment, advice, follow up</span>
+          <textarea id="soap-p" rows="2"></textarea>
+        </div>
+
+        <div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong style="font-size:0.8rem;">Medications</strong>
+            <button type="button" class="tool-btn" onclick="addMedRow()">+ Add medication</button>
+          </div>
+          <div id="meds-container"></div>
+        </div>
+
+        <div class="soap-block">
+          <label>Prescriber</label>
+          <input type="text" id="rx-prescriber" readonly />
+        </div>
+
+        <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+          <button type="button" class="tool-btn" onclick="saveConsultation('serving')">Save changes</button>
+          <button type="button" class="tool-btn" onclick="window.print()">Print</button>
+          <button type="button" class="tool-btn primary" onclick="saveConsultation('completed')">Complete & Finish</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let allDoctors = [];
+    let selectedDoctorId = localStorage.getItem("pace_doc_id") || "";
+    let activeTicket = null;
+    let showSeen = false;
+
+    function toggleSeenList() {
+      showSeen = !showSeen;
+      document.getElementById("seen-list").style.display = showSeen ? "flex" : "none";
+    }
+
+    function addMedRow(med = {}) {
+      const container = document.getElementById("meds-container");
+      const div = document.createElement("div");
+      div.className = "med-row";
+      div.innerHTML = `
+        <div class="med-grid">
+          <input type="text" placeholder="Drug" value="${med.drug || ""}" />
+          <input type="text" placeholder="Dosage" value="${med.dosage || ""}" />
+          <input type="text" placeholder="Form" value="${med.form || ""}" />
+          <input type="text" placeholder="Sig" value="${med.sig || ""}" />
+          <input type="text" placeholder="Duration" value="${med.duration || ""}" />
+          <input type="text" placeholder="Qty" value="${med.qty || ""}" />
+        </div>
+        <input type="text" class="med-sig" placeholder="Instructions (e.g. Take after meals)" value="${med.notes || ""}" />
+      `;
+      container.appendChild(div);
+    }
+
+    function collectMeds() {
+      return Array.from(document.querySelectorAll("#meds-container .med-row")).map(row => {
+        const inputs = row.querySelectorAll("input");
+        return {
+          drug: inputs[0].value,
+          dosage: inputs[1].value,
+          form: inputs[2].value,
+          sig: inputs[3].value,
+          duration: inputs[4].value,
+          qty: inputs[5].value,
+          notes: inputs[6].value,
+        };
+      });
+    }
+
+    function loadTicketIntoRx(ticket) {
+      activeTicket = ticket;
+      if (!ticket) {
+        document.getElementById("rx-toolbar").style.display = "none";
+        document.getElementById("rx-active").style.display = "none";
+        document.getElementById("rx-empty").style.display = "flex";
+        return;
+      }
+
+      document.getElementById("rx-toolbar").style.display = "flex";
+      document.getElementById("rx-empty").style.display = "none";
+      document.getElementById("rx-active").style.display = "flex";
+
+      document.getElementById("rx-pt-name").textContent = ticket.patient_name;
+      document.getElementById("rx-pt-meta").textContent = ticket.patient_meta ? ` · ${ticket.patient_meta}` : "";
+      document.getElementById("rx-q-num").textContent = ticket.queue_number;
+      document.getElementById("rx-date").textContent = `Date: ${new Date(ticket.created_at).toLocaleDateString()}`;
+
+      document.getElementById("soap-s").value = ticket.soap_s || ticket.concern || "";
+
+      // Auto-populate Objective with kiosk vitals if empty
+      let defaultObj = ticket.soap_o || "";
+      if (!defaultObj && ticket.vitals_snapshot) {
+        const v = ticket.vitals_snapshot;
+        const bp = v.omron_sys ? `${v.omron_sys}/${v.omron_dia} mmHg` : "N/A";
+        defaultObj = `Temp: ${v.body_c ?? "--"} °C | HR: ${v.bpm ?? "--"} BPM | SpO2: ${v.spo2 ?? "--"}% | BP: ${bp}`;
+      }
+      document.getElementById("soap-o").value = defaultObj;
+      document.getElementById("soap-a").value = ticket.soap_a || "";
+      document.getElementById("soap-p").value = ticket.soap_p || "";
+
+      const doc = allDoctors.find(d => d.id === selectedDoctorId);
+      document.getElementById("rx-prescriber").value = doc ? doc.name : (ticket.doctor_name || "");
+
+      const medsContainer = document.getElementById("meds-container");
+      medsContainer.innerHTML = "";
+      const meds = Array.isArray(ticket.medications_json) && ticket.medications_json.length > 0
+        ? ticket.medications_json
+        : [{}];
+      meds.forEach(m => addMedRow(m));
+    }
+
+    function onDoctorChange() {
+      selectedDoctorId = document.getElementById("doctor-select").value;
+      localStorage.setItem("pace_doc_id", selectedDoctorId);
+      activeTicket = null;
+      loadTicketIntoRx(null);
+      refreshDoctorBoard();
+    }
+
+    async function toggleMyDuty() {
+      if (!selectedDoctorId) return;
+      const doc = allDoctors.find(d => d.id === selectedDoctorId);
+      if (!doc) return;
+      await fetch(`/api/doctors/${selectedDoctorId}/duty`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ is_on_duty: !doc.is_on_duty }),
+      });
+      refreshDoctorBoard();
+    }
+
+    async function callNextPatient() {
+      if (!selectedDoctorId) return;
+      const res = await fetch("/api/queue/call-next", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ doctor_id: selectedDoctorId }),
+      });
+      const data = await res.json();
+      if (data.ok && data.ticket) {
+        loadTicketIntoRx(data.ticket);
+      }
+      refreshDoctorBoard();
+    }
+
+    async function callAgain() {
+      if (!activeTicket) return;
+      await fetch(`/api/queue/${activeTicket.id}/call-again`, { method: "POST" });
+    }
+
+    async function markNoShow() {
+      if (!activeTicket) return;
+      await fetch(`/api/queue/${activeTicket.id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ status: "no_show" }),
+      });
+      loadTicketIntoRx(null);
+      refreshDoctorBoard();
+    }
+
+    async function saveConsultation(newStatus) {
+      if (!activeTicket) return;
+      const payload = {
+        status: newStatus,
+        soap_s: document.getElementById("soap-s").value,
+        soap_o: document.getElementById("soap-o").value,
+        soap_a: document.getElementById("soap-a").value,
+        soap_p: document.getElementById("soap-p").value,
+        medications_json: collectMeds(),
+      };
+      const res = await fetch(`/api/queue/${activeTicket.id}/update`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (newStatus === "completed") {
+        loadTicketIntoRx(null);
+      } else if (data.ticket) {
+        activeTicket = data.ticket;
+      }
+      refreshDoctorBoard();
+    }
+
+    async function refreshDoctorBoard() {
+      const res = await fetch(`/api/doctor/board?doctor_id=${encodeURIComponent(selectedDoctorId)}`);
+      const data = await res.json();
+
+      allDoctors = data.doctors || [];
+      const select = document.getElementById("doctor-select");
+      if (allDoctors.length === 0) {
+        select.innerHTML = `<option value="">No doctors configured (Open /helpdesk)</option>`;
+        return;
+      }
+
+      if (!selectedDoctorId || !allDoctors.some(d => d.id === selectedDoctorId)) {
+        selectedDoctorId = allDoctors[0].id;
+        localStorage.setItem("pace_doc_id", selectedDoctorId);
+      }
+
+      select.innerHTML = allDoctors.map(d =>
+        `<option value="${d.id}" ${d.id === selectedDoctorId ? "selected" : ""}>${d.name} · ${d.specialty}</option>`
+      ).join("");
+
+      const currentDoc = allDoctors.find(d => d.id === selectedDoctorId);
+      if (currentDoc) {
+        document.getElementById("doc-schedule").textContent = currentDoc.schedule || "";
+        const dutyBtn = document.getElementById("duty-toggle-btn");
+        dutyBtn.textContent = currentDoc.is_on_duty ? "On duty" : "Off duty";
+        dutyBtn.classList.toggle("off", !currentDoc.is_on_duty);
+      }
+
+      const waiting = data.waiting || [];
+      const serving = data.serving || null;
+      const seen = data.seen || [];
+
+      document.getElementById("waiting-badge").textContent = waiting.length;
+      document.getElementById("queue-counts").textContent = `${waiting.length} waiting · ${seen.length} seen today`;
+      document.getElementById("seen-toggle-lbl").innerHTML = `${showSeen ? "▾" : "▸"} Seen today (${seen.length})`;
+      document.getElementById("call-next-btn").disabled = waiting.length === 0;
+
+      if (serving && !activeTicket) {
+        loadTicketIntoRx(serving);
+      }
+
+      const combinedActive = [...(serving ? [serving] : []), ...waiting];
+      const qList = document.getElementById("queue-list");
+      if (combinedActive.length === 0) {
+        qList.innerHTML = `<div style="font-size:0.84rem; color:#64748b; padding:12px 0;">No one is in the queue.</div>`;
+      } else {
+        qList.innerHTML = combinedActive.map(t => {
+          const mins = Math.max(1, Math.round((Date.now() - new Date(t.created_at).getTime()) / 60000));
+          const hasAllergy = t.allergies && t.allergies.toLowerCase() !== "none";
+          return `
+            <div class="q-card ${activeTicket && activeTicket.id === t.id ? "active" : ""}" onclick='loadTicketIntoRx(${JSON.stringify(t)})'>
+              <div class="q-card-left">
+                <div class="q-num">${t.queue_number}</div>
+                <div>
+                  <div class="q-pt-name">${t.patient_name} <span style="font-size:0.72rem; color:#16a34a;">(${t.visit_type})</span></div>
+                  <div class="q-concern">${t.concern || "No symptom note"}</div>
+                </div>
+              </div>
+              <div class="q-card-right">
+                ${hasAllergy ? `<div class="allergy-tag">Allergies: ${t.allergies}</div>` : ""}
+                <div class="wait-time">${t.status === "serving" ? "Now Serving" : mins + " min"}</div>
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      document.getElementById("seen-list").innerHTML = seen.map(t => `
+        <div class="q-card" onclick='loadTicketIntoRx(${JSON.stringify(t)})'>
+          <div class="q-card-left">
+            <div class="q-num">${t.queue_number}</div>
+            <div>
+              <div class="q-pt-name">${t.patient_name}</div>
+              <div class="q-concern">${t.visit_type} · ${t.status}</div>
+            </div>
+          </div>
+        </div>
+      `).join("");
+    }
+
+    refreshDoctorBoard();
+    setInterval(refreshDoctorBoard, 3000);
+  </script>
+</body>
+</html>

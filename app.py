@@ -8,14 +8,19 @@ import subprocess
 import threading
 import time
 from datetime import datetime
-from flask import Flask, Response, jsonify, render_template, stream_with_context
+from dotenv import load_dotenv
+from flask import Flask, Response, jsonify, redirect, render_template, request, session, stream_with_context, url_for
+from supabase import Client, create_client
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+load_dotenv(os.path.join(BASE_DIR, ".env"))
 
 try:
     from smbus2 import SMBus
     HARDWARE_AVAILABLE = True
 except ImportError:
     HARDWARE_AVAILABLE = False
-    print("[SIMULATION MODE] Linux I2C ('fcntl'/'smbus2') unavailable on Windows. Simulating MLX90614, MAX30102, and OMRON BLE.")
+    print("[SIMULATION MODE] Linux I2C ('fcntl'/'smbus2') unavailable. Simulating MLX90614, MAX30102, and OMRON BLE.")
 
     class SMBus:
         """Mock SMBus for Windows testing of MLX90614 (Bus 3) and MAX30102 (Bus 1)."""
@@ -79,7 +84,15 @@ except ImportError:
 
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("PACE_SECRET_KEY", "pace-kiosk-2026-secret-key")
 
+# --- Supabase Configuration ---
+SUPABASE_URL = os.environ.get("SUPABASE_URL")
+SUPABASE_KEY = os.environ.get("SUPABASE_KEY")
+if not SUPABASE_URL or not SUPABASE_KEY:
+    raise RuntimeError("Missing SUPABASE_URL or SUPABASE_KEY in .env")
+
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_KEY)
 
 # --- Hardware Configuration ---
 MLX_I2C_BUS = 3
@@ -103,7 +116,6 @@ REG_LED2_PA = 0x0D
 REG_PART_ID = 0xFF
 FINGER_THRESHOLD = 50000
 
-
 # --- OMRON HEM-7194T1-FLC Configuration ---
 OMBLEPY_DIR = "/home/pace/omblepy"
 OMRON_MAC = "D1:46:01:46:58:A0"
@@ -112,8 +124,7 @@ OMRON_DRIVER = "HEM-7380T"
 if HARDWARE_AVAILABLE:
     CSV_LOG_PATH = "/home/pace/vitals_app/vitals_history.csv"
 else:
-    CSV_LOG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "vitals_history.csv")
-
+    CSV_LOG_PATH = os.path.join(BASE_DIR, "vitals_history.csv")
 
 # Shared live state projected to the frontend
 state_lock = threading.Lock()
@@ -135,7 +146,31 @@ latest_vitals = {
     "bp_status": "Ready (Press BT on cuff, then click Sync)",
     "bp_syncing": False,
     "hardware_online": False,
+    "patient": None,
 }
+
+
+def row_to_patient_dict(row):
+    if not row:
+        return None
+    return {
+        "id": row["id"],
+        "username": row.get("username"),
+        "first_name": row.get("first_name"),
+        "last_name": row.get("last_name"),
+        "mrn": row["mrn"],
+        "name": row["name"],
+        "dob": row.get("dob"),
+        "age": row.get("age"),
+        "sex": row.get("sex"),
+        "civil_status": row.get("civil_status"),
+        "phone": row.get("phone"),
+        "occupation": row.get("occupation"),
+        "philhealth_id": row.get("philhealth_id"),
+        "allergies": row.get("allergies"),
+        "spouse": row.get("spouse_json"),
+        "children": row.get("children_json") or [],
+    }
 
 
 # ================= SENSOR DRIVERS =================
@@ -280,12 +315,15 @@ def sensor_worker():
                         bpm, spo2, pulse_status = calculate_bpm_spo2(red_buf, ir_buf)
                         amb, skin_c = get_accurate_temp(bus_mlx)
 
-                        if amb is not None:
+                        mlx_ok = amb is not None
+                        max_ok = len(ir_buf) >= 20
+
+                        if mlx_ok:
                             body_c = round(skin_c + SKIN_TO_CORE_OFFSET_C, 2)
                             temp_status = "Target in range" if skin_c > 31.5 else "Move closer (1-3 cm)"
                         else:
                             body_c = None
-                            temp_status = "MLX90614 read glitch"
+                            temp_status = "MLX90614 read error"
 
                         with state_lock:
                             latest_vitals.update({
@@ -297,10 +335,13 @@ def sensor_worker():
                                 "bpm": bpm,
                                 "spo2": spo2,
                                 "pulse_status": pulse_status,
-                                "hardware_online": True,
+                                "hardware_online": mlx_ok and max_ok,
                             })
                 finally:
-                    bus_max.write_byte_data(MAX30102_ADDR, REG_MODE_CONFIG, 0x80)
+                    try:
+                        bus_max.write_byte_data(MAX30102_ADDR, REG_MODE_CONFIG, 0x80)
+                    except OSError:
+                        pass
         except Exception as exc:
             with state_lock:
                 latest_vitals["hardware_online"] = False
@@ -317,7 +358,7 @@ def omron_sync_worker():
 
     try:
         if not HARDWARE_AVAILABLE:
-            time.sleep(1.5)  # Simulate BLE handshake delay on Windows
+            time.sleep(1.5)
             sys_val = random.randint(114, 126)
             dia_val = random.randint(74, 84)
             bpm_val = random.randint(68, 82)
@@ -386,12 +427,412 @@ def omron_sync_worker():
         bp_sync_in_progress = False
 
 
-# ================= FLASK ROUTES =================
+# ================= SUPABASE AUTHENTICATION ROUTES =================
+@app.route("/api/register", methods=["POST"])
+def register_patient():
+    data = request.get_json(silent=True) or {}
+    first_name = (data.get("first_name") or "").strip()
+    last_name = (data.get("last_name") or "").strip()
+
+    if not first_name or not last_name:
+        return jsonify({"ok": False, "error": "First Name and Last Name are required."}), 400
+
+    full_name = f"{first_name} {last_name}"
+    mrn = (data.get("mrn") or "").strip() or f"MRN-{datetime.now().strftime('%Y%m%d%H%M%S')}"
+    username = f"{first_name.lower()}.{last_name.lower()}".replace(" ", "")
+
+    spouse_name = (data.get("spouse_name") or "").strip()
+    spouse_obj = (
+        {
+            "name": spouse_name,
+            "age": (data.get("spouse_age") or "").strip(),
+            "sex": (data.get("spouse_sex") or "").strip(),
+        }
+        if spouse_name
+        else None
+    )
+    children_raw = (data.get("children") or "").strip()
+    children_list = [{"name": c.strip()} for c in children_raw.split(",") if c.strip()]
+
+    new_record = {
+        "username": f"{username}_{random.randint(100, 999)}",
+        "password_hash": "",
+        "first_name": first_name,
+        "last_name": last_name,
+        "mrn": mrn,
+        "name": full_name,
+        "dob": (data.get("dob") or "").strip(),
+        "age": (data.get("age") or "").strip(),
+        "sex": (data.get("sex") or "").strip(),
+        "civil_status": (data.get("civil_status") or "").strip(),
+        "phone": (data.get("phone") or "").strip(),
+        "occupation": (data.get("occupation") or "").strip(),
+        "philhealth_id": (data.get("philhealth_id") or "").strip(),
+        "allergies": (data.get("allergies") or "None").strip(),
+        "spouse_json": spouse_obj,
+        "children_json": children_list,
+    }
+
+    try:
+        res = supabase.table("patients").insert(new_record).execute()
+        row = res.data[0]
+    except Exception as exc:
+        err_str = str(exc).lower()
+        if "duplicate" in err_str or "unique" in err_str or "23505" in err_str:
+            return jsonify({"ok": False, "error": "Patient MRN already exists."}), 409
+        return jsonify({"ok": False, "error": f"Supabase error: {exc}"}), 500
+
+    patient_dict = row_to_patient_dict(row)
+    session["patient_id"] = patient_dict["id"]
+    with state_lock:
+        latest_vitals["patient"] = patient_dict
+
+    return jsonify({"ok": True, "patient": patient_dict})
+
+
+@app.route("/api/login", methods=["POST"])
+def login_patient():
+    data = request.get_json(silent=True) or {}
+    last_name = (data.get("last_name") or "").strip()
+    first_name = (data.get("first_name") or "").strip()
+
+    if not last_name or not first_name:
+        return jsonify({"ok": False, "error": "Please enter both Last Name and First Name."}), 400
+
+    try:
+        res = (
+            supabase.table("patients")
+            .select("*")
+            .ilike("last_name", last_name)
+            .ilike("first_name", first_name)
+            .limit(1)
+            .execute()
+        )
+        row = res.data[0] if res.data else None
+    except Exception as exc:
+        return jsonify({"ok": False, "error": f"Database connection error: {exc}"}), 500
+
+    if not row:
+        return jsonify({
+            "ok": False,
+            "error": f"No record found for {last_name}, {first_name}."
+        }), 404
+
+    patient_dict = row_to_patient_dict(row)
+    session["patient_id"] = patient_dict["id"]
+    with state_lock:
+        latest_vitals["patient"] = patient_dict
+
+    return jsonify({"ok": True, "patient": patient_dict})
+
+
+@app.route("/api/logout", methods=["POST"])
+def logout_patient():
+    session.pop("patient_id", None)
+    with state_lock:
+        latest_vitals["patient"] = None
+        latest_vitals["omron_sys"] = None
+        latest_vitals["omron_dia"] = None
+        latest_vitals["omron_bpm"] = None
+        latest_vitals["bp_status"] = "Ready (Press BT on cuff, then click Sync)"
+    return jsonify({"ok": True})
+
+
+@app.route("/api/me")
+def current_patient():
+    pid = session.get("patient_id")
+    if not pid:
+        return jsonify({"patient": None})
+    try:
+        res = supabase.table("patients").select("*").eq("id", pid).limit(1).execute()
+        row = res.data[0] if res.data else None
+    except Exception:
+        row = None
+
+    patient_dict = row_to_patient_dict(row)
+    with state_lock:
+        latest_vitals["patient"] = patient_dict
+    return jsonify({"patient": patient_dict})
+
+
+# ================= SCREEN NAVIGATION ROUTES =================
 @app.route("/")
-def index():
+def intro_screen():
+    if session.get("patient_id"):
+        return redirect(url_for("kiosk_screen"))
+    return render_template("intro.html")
+
+
+@app.route("/login")
+def login_screen():
+    if session.get("patient_id"):
+        return redirect(url_for("kiosk_screen"))
+    return render_template("login.html")
+
+
+@app.route("/kiosk")
+def kiosk_screen():
+    if not session.get("patient_id"):
+        return redirect(url_for("login_screen"))
     return render_template("index.html")
 
+# ================= QUEUEING, DOCTOR & HELP DESK ROUTES =================
+@app.route("/queue-tv")
+def queue_tv_screen():
+    return render_template("queue_tv.html")
 
+
+@app.route("/doctor")
+def doctor_dashboard_screen():
+    return render_template("doctor.html")
+
+
+@app.route("/helpdesk")
+def helpdesk_screen():
+    return render_template("helpdesk.html")
+
+
+@app.route("/api/doctors", methods=["POST"])
+def create_doctor():
+    data = request.get_json(silent=True) or {}
+    name = (data.get("name") or "").strip()
+    if not name:
+        return jsonify({"ok": False, "error": "Doctor name is required"}), 400
+
+    res = supabase.table("doctors").insert({
+        "name": name,
+        "specialty": (data.get("specialty") or "General Consultation").strip(),
+        "schedule": (data.get("schedule") or "8:00 AM - 5:00 PM").strip(),
+        "queue_prefix": (data.get("queue_prefix") or "A").strip().upper(),
+        "is_on_duty": True,
+    }).execute()
+    return jsonify({"ok": True, "doctor": res.data[0]})
+
+
+@app.route("/api/doctors/<doc_id>/duty", methods=["POST"])
+def set_doctor_duty(doc_id):
+    data = request.get_json(silent=True) or {}
+    is_on_duty = bool(data.get("is_on_duty", True))
+    supabase.table("doctors").update({"is_on_duty": is_on_duty}).eq("id", doc_id).execute()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/doctors/<doc_id>", methods=["DELETE"])
+def delete_doctor(doc_id):
+    supabase.table("doctors").delete().eq("id", doc_id).execute()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/queue/announcement", methods=["POST"])
+def set_announcement():
+    data = request.get_json(silent=True) or {}
+    text = (data.get("announcement") or "").strip()
+    supabase.table("system_settings").upsert({"key": "queue_announcement", "value": text}).execute()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/queue/take", methods=["POST"])
+def take_queue_number():
+    data = request.get_json(silent=True) or {}
+    visit_type = (data.get("visit_type") or "Checkup").strip()
+    concern = (data.get("concern") or "").strip()
+
+    with state_lock:
+        snapshot = dict(latest_vitals)
+        patient = snapshot.get("patient")
+
+    if not patient or not isinstance(patient, dict):
+        return jsonify({"ok": False, "error": "Please log in as a patient first."}), 401
+
+    docs_res = supabase.table("doctors").select("*").eq("is_on_duty", True).order("created_at").execute()
+    on_duty_docs = docs_res.data or []
+    if not on_duty_docs:
+        return jsonify({"ok": False, "error": "No doctors are currently on duty. Please notify the Help Desk."}), 400
+
+    # Assign to the on-duty doctor with the shortest active queue
+    tickets_res = supabase.table("queue_tickets").select("id, doctor_id, status").in_("status", ["waiting", "serving"]).execute()
+    active_tickets = tickets_res.data or []
+    assigned_doc = min(
+        on_duty_docs,
+        key=lambda d: sum(1 for t in active_tickets if t.get("doctor_id") == d["id"]),
+    )
+
+    today_start = datetime.now().strftime("%Y-%m-%dT00:00:00")
+    count_res = (
+        supabase.table("queue_tickets")
+        .select("id")
+        .eq("doctor_id", assigned_doc["id"])
+        .gte("created_at", today_start)
+        .execute()
+    )
+    seq = len(count_res.data or []) + 1
+    prefix = assigned_doc.get("queue_prefix") or "A"
+    queue_number = f"{prefix}-{seq:03d}"
+
+    meta_parts = [
+        f"{patient.get('age')} y" if patient.get("age") else None,
+        patient.get("sex"),
+        patient.get("civil_status"),
+        "PhilHealth member" if patient.get("philhealth_id") else None,
+    ]
+    patient_meta = " · ".join([p for p in meta_parts if p])
+
+    new_ticket = {
+        "queue_number": queue_number,
+        "visit_type": visit_type,
+        "status": "waiting",
+        "patient_id": patient.get("id"),
+        "patient_name": patient.get("name"),
+        "patient_mrn": patient.get("mrn"),
+        "patient_meta": patient_meta,
+        "allergies": patient.get("allergies") or "None",
+        "concern": concern,
+        "vitals_snapshot": {
+            "body_c": snapshot.get("body_c"),
+            "bpm": snapshot.get("bpm"),
+            "spo2": snapshot.get("spo2"),
+            "omron_sys": snapshot.get("omron_sys"),
+            "omron_dia": snapshot.get("omron_dia"),
+        },
+        "doctor_id": assigned_doc["id"],
+        "doctor_name": assigned_doc["name"],
+    }
+
+    ins = supabase.table("queue_tickets").insert(new_ticket).execute()
+    return jsonify({"ok": True, "ticket": ins.data[0]})
+
+
+@app.route("/api/queue/state")
+def queue_public_state():
+    docs_res = supabase.table("doctors").select("*").order("created_at").execute()
+    all_docs = docs_res.data or []
+    on_duty_docs = [d for d in all_docs if d.get("is_on_duty")]
+
+    today_start = datetime.now().strftime("%Y-%m-%dT00:00:00")
+    t_res = supabase.table("queue_tickets").select("*").gte("created_at", today_start).order("created_at").execute()
+    tickets = t_res.data or []
+
+    ann_res = supabase.table("system_settings").select("value").eq("key", "queue_announcement").limit(1).execute()
+    announcement = ann_res.data[0]["value"] if ann_res.data else ""
+
+    board = []
+    for d in on_duty_docs:
+        doc_tickets = [t for t in tickets if t.get("doctor_id") == d["id"]]
+        serving = [t for t in doc_tickets if t["status"] == "serving"]
+        waiting = [t for t in doc_tickets if t["status"] == "waiting"]
+        done = [t for t in doc_tickets if t["status"] in ("completed", "no_show")]
+
+        current = serving[-1] if serving else None
+        prev_t = done[-1] if done else None
+        next_t = waiting[0] if waiting else None
+
+        board.append({
+            "id": d["id"],
+            "name": d["name"],
+            "specialty": d.get("specialty"),
+            "now_serving": current["queue_number"] if current else "0",
+            "called_at": current.get("called_at") if current else None,
+            "prev_num": prev_t["queue_number"] if prev_t else "---",
+            "next_num": next_t["queue_number"] if next_t else "---",
+        })
+
+    return jsonify({
+        "announcement": announcement,
+        "doctors": board,
+        "all_doctors": all_docs,
+    })
+
+
+@app.route("/api/doctor/board")
+def doctor_board():
+    doctor_id = request.args.get("doctor_id") or ""
+    docs_res = supabase.table("doctors").select("*").order("created_at").execute()
+    all_docs = docs_res.data or []
+
+    if not doctor_id and all_docs:
+        doctor_id = all_docs[0]["id"]
+
+    today_start = datetime.now().strftime("%Y-%m-%dT00:00:00")
+    t_res = (
+        supabase.table("queue_tickets")
+        .select("*")
+        .eq("doctor_id", doctor_id)
+        .gte("created_at", today_start)
+        .order("created_at")
+        .execute()
+    )
+    tickets = t_res.data or []
+
+    serving = next((t for t in tickets if t["status"] == "serving"), None)
+    waiting = [t for t in tickets if t["status"] == "waiting"]
+    seen = [t for t in tickets if t["status"] in ("completed", "no_show")]
+
+    return jsonify({
+        "doctors": all_docs,
+        "serving": serving,
+        "waiting": waiting,
+        "seen": seen,
+    })
+
+
+@app.route("/api/queue/call-next", methods=["POST"])
+def call_next_in_queue():
+    data = request.get_json(silent=True) or {}
+    doctor_id = data.get("doctor_id")
+    if not doctor_id:
+        return jsonify({"ok": False}), 400
+
+    now_iso = datetime.now().isoformat()
+    # Complete any currently serving ticket for this doctor
+    supabase.table("queue_tickets").update({
+        "status": "completed",
+        "completed_at": now_iso,
+    }).eq("doctor_id", doctor_id).eq("status", "serving").execute()
+
+    today_start = datetime.now().strftime("%Y-%m-%dT00:00:00")
+    next_res = (
+        supabase.table("queue_tickets")
+        .select("*")
+        .eq("doctor_id", doctor_id)
+        .eq("status", "waiting")
+        .gte("created_at", today_start)
+        .order("created_at")
+        .limit(1)
+        .execute()
+    )
+    if not next_res.data:
+        return jsonify({"ok": True, "ticket": None})
+
+    next_ticket = next_res.data[0]
+    upd = (
+        supabase.table("queue_tickets")
+        .update({"status": "serving", "called_at": now_iso})
+        .eq("id", next_ticket["id"])
+        .execute()
+    )
+    return jsonify({"ok": True, "ticket": upd.data[0]})
+
+
+@app.route("/api/queue/<ticket_id>/call-again", methods=["POST"])
+def call_ticket_again(ticket_id):
+    supabase.table("queue_tickets").update({
+        "called_at": datetime.now().isoformat()
+    }).eq("id", ticket_id).execute()
+    return jsonify({"ok": True})
+
+
+@app.route("/api/queue/<ticket_id>/update", methods=["POST"])
+def update_queue_ticket(ticket_id):
+    data = request.get_json(silent=True) or {}
+    allowed = {"status", "soap_s", "soap_o", "soap_a", "soap_p", "medications_json"}
+    updates = {k: v for k, v in data.items() if k in allowed}
+    if updates.get("status") in ("completed", "no_show"):
+        updates["completed_at"] = datetime.now().isoformat()
+
+    res = supabase.table("queue_tickets").update(updates).eq("id", ticket_id).execute()
+    return jsonify({"ok": True, "ticket": res.data[0] if res.data else None})
+
+# ================= TELEMETRY & DATA ROUTES =================
 @app.route("/stream")
 def stream():
     @stream_with_context
@@ -412,6 +853,17 @@ def stream():
     )
 
 
+@app.route("/api/patient", methods=["POST", "DELETE"])
+def manage_patient():
+    with state_lock:
+        if request.method == "DELETE":
+            latest_vitals["patient"] = None
+            return jsonify({"status": "cleared"})
+        data = request.get_json(silent=True) or {}
+        latest_vitals["patient"] = data if data else None
+        return jsonify({"status": "updated", "patient": latest_vitals["patient"]})
+
+
 @app.route("/api/sync-bp", methods=["POST"])
 def trigger_bp_sync():
     global bp_sync_in_progress
@@ -428,10 +880,48 @@ def save_snapshot():
     with state_lock:
         snapshot = dict(latest_vitals)
 
+    patient_info = snapshot.get("patient")
+    if isinstance(patient_info, dict):
+        patient_db_id = patient_info.get("id")
+        snapshot["patient_mrn"] = patient_info.get("mrn", "")
+        snapshot["patient_name"] = patient_info.get("name", "")
+        snapshot["philhealth_id"] = patient_info.get("philhealth_id", "")
+    else:
+        patient_db_id = None
+        snapshot["patient_mrn"] = "GUEST"
+        snapshot["patient_name"] = str(patient_info) if patient_info else "Walk-in Guest"
+        snapshot["philhealth_id"] = ""
+
+    # 1. Push vital record to Supabase cloud PostgreSQL
+    cloud_saved = False
+    try:
+        supabase.table("vital_records").insert({
+            "patient_id": patient_db_id,
+            "patient_mrn": snapshot["patient_mrn"],
+            "patient_name": snapshot["patient_name"],
+            "philhealth_id": snapshot["philhealth_id"],
+            "ambient_c": snapshot["ambient_c"],
+            "skin_c": snapshot["skin_c"],
+            "body_c": snapshot["body_c"],
+            "bpm": snapshot["bpm"],
+            "spo2": snapshot["spo2"],
+            "omron_sys": snapshot["omron_sys"],
+            "omron_dia": snapshot["omron_dia"],
+            "omron_bpm": snapshot["omron_bpm"],
+            "omron_mov": snapshot["omron_mov"],
+        }).execute()
+        cloud_saved = True
+    except Exception as exc:
+        print(f"[Supabase Warning] Could not upload vital record: {exc}")
+
+    # 2. Always append to local CSV backup
     os.makedirs(os.path.dirname(os.path.abspath(CSV_LOG_PATH)), exist_ok=True)
     file_exists = os.path.isfile(CSV_LOG_PATH)
     fieldnames = [
         "timestamp",
+        "patient_mrn",
+        "patient_name",
+        "philhealth_id",
         "ambient_c",
         "skin_c",
         "body_c",
@@ -448,10 +938,28 @@ def save_snapshot():
             writer.writeheader()
         writer.writerow(snapshot)
 
-    return jsonify({"saved": True, "record": snapshot})
+    return jsonify({"saved": True, "cloud_saved": cloud_saved, "record": snapshot})
+
+
+def _get_code_mtime():
+    files = [
+        os.path.join(BASE_DIR, "app.py"),
+        os.path.join(BASE_DIR, "templates", "intro.html"),
+        os.path.join(BASE_DIR, "templates", "login.html"),
+        os.path.join(BASE_DIR, "templates", "index.html"),
+    ]
+    return max((os.path.getmtime(f) for f in files if os.path.exists(f)), default=0)
+
+
+@app.route("/api/dev-version")
+def dev_version():
+    return jsonify({"mtime": _get_code_mtime()})
 
 
 if __name__ == "__main__":
-    worker = threading.Thread(target=sensor_worker, daemon=True)
-    worker.start()
-    app.run(host="0.0.0.0", port=5000, debug=False, threaded=True)
+    # Spawn sensor_worker ONLY inside the active Werkzeug child process when use_reloader=True
+    if os.environ.get("WERKZEUG_RUN_MAIN") == "true":
+        worker = threading.Thread(target=sensor_worker, daemon=True)
+        worker.start()
+
+    app.run(host="0.0.0.0", port=5000, debug=True, use_reloader=True, threaded=True)
